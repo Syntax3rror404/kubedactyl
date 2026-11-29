@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +34,27 @@ func TestStatusOf(t *testing.T) {
 		se := a.statusOf(tc.err)
 		if se.status != tc.status || (len(se.fields) > 0) != tc.fields {
 			t.Errorf("%v: got %d fields=%v, want %d fields=%v", tc.err, se.status, se.fields, tc.status, tc.fields)
+		}
+	}
+}
+
+// A request cut off by its client is no internal error; the same error while the client waits still is.
+func TestFailClientClosed(t *testing.T) {
+	a := &API{Log: slog.New(slog.DiscardHandler)}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	err := fmt.Errorf("list pods: %w", context.Canceled)
+	for _, tc := range []struct {
+		r    *http.Request
+		want int
+	}{
+		{httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil), statusClientClosed},
+		{httptest.NewRequest(http.MethodGet, "/", nil), http.StatusInternalServerError},
+	} {
+		w := httptest.NewRecorder()
+		a.Fail(w, tc.r, err)
+		if w.Code != tc.want {
+			t.Errorf("got %d, want %d", w.Code, tc.want)
 		}
 	}
 }

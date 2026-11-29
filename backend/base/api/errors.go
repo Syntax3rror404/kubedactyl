@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -18,6 +19,7 @@ import (
 // Errors without a status are mapped by statusOf: validation errors (validation.Error, 422 with the
 // messages per field), Kubernetes errors, the errors of the base packages (domainErrors) and those of the app
 // (App.StatusOf).
+// A request whose client went away is answered with statusClientClosed and not logged: nobody reads the answer.
 // Anything else is an internal error (500) and logged.
 
 // statusError is an error with the HTTP status the request is answered with.
@@ -30,6 +32,9 @@ type statusError struct {
 
 func (e *statusError) Error() string { return e.err.Error() }
 func (e *statusError) Unwrap() error { return e.err }
+
+// statusClientClosed is the status of a request whose client went away before the answer (as nginx logs it).
+const statusClientClosed = 499
 
 func httpError(status int, err error) error { return &statusError{status: status, err: err} }
 
@@ -47,6 +52,10 @@ func FieldError(status int, field string, err error) error {
 
 // Fail answers a failed request; the handler (or middleware) returns right after it.
 func (a *API) Fail(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+		w.WriteHeader(statusClientClosed)
+		return
+	}
 	se := a.statusOf(err)
 	msg := se.err.Error()
 	if se.status == http.StatusInternalServerError {
