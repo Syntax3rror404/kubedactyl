@@ -52,7 +52,7 @@
     "knip": "^6.51.0",
     "oxlint": "^1.96.0",
     "prettier": "^3.10.2",
-    "puppeteer-core": "^25.19.0",
+    "puppeteer-core": "^26.1.0",
     "shadcn": "^4.24.0",
     "swagger-typescript-api": "^13.15.0",
     "tailwindcss": "^4.3.5",
