@@ -12,7 +12,7 @@ contains it as `/usr/share/licenses/kubedactyl/THIRD_PARTY_LICENSES.md`.
 
 ## Container image: Alpine Linux
 
-The image `ghcr.io/syntax3rror404/kubedactyl` is based on the unmodified `alpine:3.24.4` image. Its packages
+The image `ghcr.io/syntax3rror404/kubedactyl` is based on the unmodified `alpine:3.25.0` image. Its packages
 (musl, BusyBox, apk-tools, ca-certificates, …) keep their own licenses, among them GPL-2.0 (BusyBox). Their
 sources are published by Alpine Linux: https://gitlab.alpinelinux.org/alpine/aports (the `-stable` branch of that release) and
 the source archives referenced there.
