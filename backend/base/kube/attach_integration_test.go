@@ -43,7 +43,7 @@ func TestAttachIntegration(t *testing.T) {
 		Spec: corev1.PodSpec{
 			RestartPolicy: corev1.RestartPolicyNever,
 			Containers: []corev1.Container{{
-				Name: "server", Image: "alpine:3.24.4", Command: []string{"sh", "-c", script},
+				Name: "server", Image: "alpine:3.25.0", Command: []string{"sh", "-c", script},
 				Stdin: true, TTY: true,
 			}},
 		},

@@ -12,7 +12,7 @@ contains it as `/usr/share/licenses/kubedactyl/THIRD_PARTY_LICENSES.md`.
 
 ## Container image: Alpine Linux
 
-The image `ghcr.io/syntax3rror404/kubedactyl` is based on the unmodified `alpine:3.24.4` image. Its packages
+The image `ghcr.io/syntax3rror404/kubedactyl` is based on the unmodified `alpine:3.25.0` image. Its packages
 (musl, BusyBox, apk-tools, ca-certificates, …) keep their own licenses, among them GPL-2.0 (BusyBox). Their
 sources are published by Alpine Linux: https://gitlab.alpinelinux.org/alpine/aports (the `-stable` branch of that release) and
 the source archives referenced there.
@@ -596,7 +596,6 @@ Tailwind CSS, which produce the shipped JavaScript and CSS.
 | @vue/runtime-dom | MIT |
 | @vue/shared | MIT |
 | @vueuse/core | MIT |
-| @vueuse/integrations | MIT |
 | @vueuse/shared | MIT |
 | @workflow/serde | Apache-2.0 |
 | @xterm/addon-fit | MIT |
@@ -634,7 +633,6 @@ Tailwind CSS, which produce the shipped JavaScript and CSS.
 | eventsource-parser | MIT |
 | extend | MIT |
 | file-selector | MIT |
-| focus-trap | MIT |
 | framer-motion | MIT |
 | fuse.js | Apache-2.0 |
 | guess-json-indent | MIT |
@@ -745,7 +743,6 @@ Tailwind CSS, which produce the shipped JavaScript and CSS.
 | style-mod | MIT |
 | style-to-object | MIT |
 | swrv | Apache-2.0 |
-| tabbable | MIT |
 | tailwind-merge | MIT |
 | tailwindcss | MIT |
 | tiny-invariant | MIT |

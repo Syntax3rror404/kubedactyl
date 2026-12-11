@@ -33,20 +33,9 @@ type FilesReaper struct {
 // reapInterval is how often the reaper looks for idle files pods.
 const reapInterval = 10 * time.Second
 
-// Start removes idle files pods every reapInterval until the panel stops.
+// Start removes idle files pods at once and then every reapInterval until the panel stops.
 func (f *FilesReaper) Start(ctx context.Context) error {
-	t := time.NewTicker(reapInterval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-t.C:
-			if err := f.reap(ctx); err != nil {
-				f.Log.Warn("removing idle files pods", "err", err)
-			}
-		}
-	}
+	return kube.Every(reapInterval, f.Log, "removing idle files pods", f.reap)(ctx)
 }
 
 func (f *FilesReaper) reap(ctx context.Context) error {

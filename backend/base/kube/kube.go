@@ -1,6 +1,6 @@
 // Package kube holds what the panel shares around the Kubernetes API: the connection, the clients,
 // the streaming calls (exec, attach), the request limit, a TTL cache for polled values,
-// CreateOrPatch with an uncached read and volume helpers.
+// CreateOrPatch with an uncached read, volume helpers and cleanups that run every interval.
 package kube
 
 import (
@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	utilexec "k8s.io/client-go/util/exec"
 	"k8s.io/streaming/pkg/httpstream"
 	clientconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
+	"sigs.k8s.io/controller-runtime/pkg/manager"
 )
 
 // Client bundles the REST config and a typed clientset.
@@ -99,7 +101,7 @@ func (e *ExitError) Error() string {
 // cut the output.
 var ErrOutputTooLarge = errors.New("the output of the command is too large")
 
-// LimitedBuffer is a buffer for command output that holds at most Max bytes. A write beyond it fails and sets
+// LimitedBuffer is a buffer for command output that keeps the first Max bytes. A write beyond it fails and sets
 // Full; the command keeps running and the rest of its output is dropped, so callers check Full.
 type LimitedBuffer struct {
 	bytes.Buffer
@@ -108,11 +110,17 @@ type LimitedBuffer struct {
 }
 
 func (b *LimitedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.Max {
+	if room := b.Max - b.Len(); len(p) > room {
 		b.Full = true
-		return 0, ErrOutputTooLarge
+		n, _ := b.Buffer.Write(p[:max(room, 0)])
+		return n, ErrOutputTooLarge
 	}
 	return b.Buffer.Write(p)
+}
+
+// ReadFrom copies through Write: io.Copy prefers ReadFrom, and the one of bytes.Buffer ignores Max.
+func (b *LimitedBuffer) ReadFrom(r io.Reader) (int64, error) {
+	return io.Copy(struct{ io.Writer }{b}, r)
 }
 
 // maxStderr limits the stderr an ExitError keeps; maxOutput the stdout ExecOutput returns.
@@ -231,4 +239,23 @@ func (r *onceReader) Read(p []byte) (int, error) {
 	}
 	<-r.ctx.Done()
 	return 0, io.EOF
+}
+
+// Every runs do at once and then every interval until the manager stops (a manager runnable); a failed run is
+// logged as what ("removing idle pods") and tried again at the next interval.
+func Every(interval time.Duration, log *slog.Logger, what string, do func(context.Context) error) manager.RunnableFunc {
+	return func(ctx context.Context) error {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			if err := do(ctx); err != nil {
+				log.Warn(what, "err", err)
+			}
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-t.C:
+			}
+		}
+	}
 }

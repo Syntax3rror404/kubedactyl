@@ -129,28 +129,10 @@ func Setup(
 	}
 	upgrader := &Upgrader{Config: c, Client: mgr.GetClient(), Reader: mgr.GetAPIReader(), Kube: kc}
 	// Old upgrade jobs and their pods are removed once an hour (and after every upgrade).
-	if err := mgr.Add(upgrader.PruneEvery(time.Hour, log)); err != nil {
+	if err := mgr.Add(kube.Every(time.Hour, log, "removing old upgrade jobs", upgrader.Prune)); err != nil {
 		return nil, nil, fmt.Errorf("setting up upgrade job cleanup: %w", err)
 	}
 	return checker, upgrader, nil
-}
-
-// PruneEvery runs Prune at the start and then every interval (a manager runnable).
-func (u *Upgrader) PruneEvery(interval time.Duration, log *slog.Logger) manager.RunnableFunc {
-	return func(ctx context.Context) error {
-		t := time.NewTicker(interval)
-		defer t.Stop()
-		for {
-			if err := u.Prune(ctx); err != nil {
-				log.Warn("removing old upgrade jobs", "err", err)
-			}
-			select {
-			case <-ctx.Done():
-				return nil
-			case <-t.C:
-			}
-		}
-	}
 }
 
 // Jobs lists the upgrade jobs, newest first; withLog adds the output of failed jobs.

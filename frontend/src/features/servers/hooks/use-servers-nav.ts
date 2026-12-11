@@ -1,14 +1,16 @@
 import { PlusIcon, ServerIcon } from "lucide-react"
 
+import { useNavPath } from "@/base/hooks/use-nav-path"
 import type { NavItem, NavTone } from "@/base/types"
 import { phaseOf, phaseStatus, serverName } from "@/lib/format"
 import { useServers } from "@/lib/queries"
 
 /**
  * The center of the sidebar: the servers with their phase, running of all as the branch's badge (green while one
- * runs), and "New server" for administrators. pathname marks the open server.
+ * runs), and "New server" for administrators.
  */
-export function useServersNav(pathname: string, isAdmin: boolean): NavItem {
+export function useServersNav(isAdmin: boolean): NavItem {
+  const { pathname, at } = useNavPath()
   const servers = useServers().data ?? []
   const phases = servers.map(phaseOf)
   const running = phases.filter((p) => p === "Running").length
@@ -20,7 +22,7 @@ export function useServersNav(pathname: string, isAdmin: boolean): NavItem {
       label: serverName(gs),
       to,
       icon: ServerIcon,
-      active: pathname === to || pathname.startsWith(`${to}/`),
+      active: at(to),
       badge: { kind: "status", tone, pulse },
     }
   })

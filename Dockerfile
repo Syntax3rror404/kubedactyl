@@ -1,7 +1,7 @@
 # Kubedactyl image: frontend build → Go build (frontend embedded) → Alpine.
 # Build: docker build -t <registry>/kubedactyl:<tag> .   (see docs/installation.md)
 
-FROM node:26.14.0-alpine AS frontend
+FROM node:26.15.0-alpine AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -11,7 +11,7 @@ COPY THIRD_PARTY_NOTICES.md /src/
 # Writes to ../backend/web/dist (vite.config.ts)
 RUN npm run build
 
-FROM golang:1.27.4-alpine AS backend
+FROM golang:1.27.5-alpine AS backend
 # docker build --build-arg VERSION=$(cat VERSION) .
 ARG VERSION=dev
 WORKDIR /src/backend
@@ -25,7 +25,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.appVersion=${VERSIO
 
 # Alpine (not Debian): small, ships the CA bundle for HTTPS (egg import from URLs). Same tag as the helper image in
 # backend/main.go, scripts/imagebuild/main.go and charts/kubedactyl/values.yaml.
-FROM alpine:3.24.4
+FROM alpine:3.25.0
 RUN addgroup -S -g 65532 kubedactyl && adduser -S -D -H -u 65532 -G kubedactyl kubedactyl
 COPY --from=backend /out/kubedactyl /kubedactyl
 COPY --from=backend /src/backend/web/dist/third-party-licenses.md /usr/share/licenses/kubedactyl/THIRD_PARTY_LICENSES.md

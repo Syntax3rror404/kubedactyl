@@ -131,7 +131,7 @@ func parseFlags() config {
 	)
 	// Same tag as the image base (Dockerfile, scripts/imagebuild) and the chart's panel.helperImage.
 	flag.StringVar(
-		&o.HelperImage, "helper-image", cli.EnvOr("HELPER_IMAGE", "alpine:3.24.4"),
+		&o.HelperImage, "helper-image", cli.EnvOr("HELPER_IMAGE", "alpine:3.25.0"),
 		"image of the file helper and hardware probe pods",
 	)
 	flag.StringVar(

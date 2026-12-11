@@ -2,10 +2,10 @@
 // administrators, the servers as the center, the platform pages and the administration with the API documentation
 // above the user menu.
 
-import { useLocation } from "react-router"
 import { BookOpenIcon, EggIcon, LayoutGridIcon, NetworkIcon, Settings2Icon, UsersIcon } from "lucide-react"
 
 import { useAuth } from "@/base/hooks/use-auth"
+import { useNavPath } from "@/base/hooks/use-nav-path"
 import { plural } from "@/base/lib/format"
 import { useBranding, useSettings, useUpgradeStatus } from "@/base/lib/queries"
 import type { NavConfig, NavGroup, NavItem, NavTone } from "@/base/types"
@@ -70,11 +70,10 @@ function useFooter(at: (to: string) => boolean, isAdmin: boolean): NavGroup | un
 
 /** The navigation of this app, for components/navigation/app-sidebar.tsx. */
 export function useNavigation(): NavConfig {
-  const pathname = useLocation().pathname.replace(/(.)\/+$/, "$1")
+  const { pathname, at } = useNavPath()
   const { user, isAdmin } = useAuth()
-  const at = (to: string) => pathname === to || pathname.startsWith(`${to}/`)
   const header = usePanelHeader(isAdmin)
-  const servers = useServersNav(pathname, isAdmin)
+  const servers = useServersNav(isAdmin)
   const footer = useFooter(at, isAdmin)
   const platform: NavItem[] = [
     { label: "Eggs", to: "/eggs", icon: EggIcon, active: at("/eggs") },

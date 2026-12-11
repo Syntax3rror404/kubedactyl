@@ -117,6 +117,9 @@ func (m *Manager) checkLinks(
 	if err != nil {
 		return nil, err
 	}
+	if out.Full {
+		return nil, ErrTooManyEntries
+	}
 	return checkReal(splitNul(out.String()), denylist)
 }
 
