@@ -347,8 +347,8 @@ export interface ApiSettingsView {
    */
   sessionHours?: number;
   /**
-   * SpeedtestServer is the internet server the speed test of the nodes measures against: an
-   * address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+   * SpeedtestServer is the internet server the speedtest of the nodes measures against: an
+   * address with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
    * Empty: https://speed.cloudflare.com.
    * +optional
    * +kubebuilder:validation:MaxLength=2000
@@ -547,8 +547,8 @@ export interface ApiUpdateSettingsRequest {
    */
   sessionHours?: number;
   /**
-   * SpeedtestServer is the internet server the speed test of the nodes measures against: an
-   * address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+   * SpeedtestServer is the internet server the speedtest of the nodes measures against: an
+   * address with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
    * Empty: https://speed.cloudflare.com.
    * +optional
    * +kubebuilder:validation:MaxLength=2000
@@ -1388,7 +1388,7 @@ export interface SpeedtestNodeResult {
   cluster: SpeedtestOutcome;
   internet: SpeedtestOutcome;
   node: string;
-  /** Peer is the node it measured to (empty with a single node). */
+  /** Peer is the node it measured to; empty: no other node to measure to. */
   peer?: string;
 }
 

@@ -65,7 +65,7 @@ type API struct {
 	Proxies auth.Proxies
 	// KubeLimiter admits the requests of each user (limitRequests); nil admits every request.
 	KubeLimiter *kube.RateLimiter
-	// Speedtest runs the speed test of the nodes.
+	// Speedtest runs the speedtest of the nodes.
 	Speedtest *speedtest.Runner
 
 	// oidc signs users in through the identity provider of the settings.

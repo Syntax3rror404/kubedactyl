@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"app/base/selfupgrade"
+	"app/base/speedtest"
 	"app/base/users"
 	"app/base/validation"
 )
@@ -28,6 +29,7 @@ func TestStatusOf(t *testing.T) {
 		{validation.Errors{"domain": "invalid"}, http.StatusUnprocessableEntity, true},
 		{users.ErrLastAdmin, http.StatusConflict, false},
 		{selfupgrade.ErrRunning, http.StatusConflict, false},
+		{speedtest.ErrRunning, http.StatusConflict, false},
 		{errors.New("boom"), http.StatusInternalServerError, false},
 	}
 	for _, tc := range cases {

@@ -1,4 +1,4 @@
-// Data of the speed test (backend/base/speedtest): the node test of the cluster and the measurement of this browser
+// Data of the speedtest (backend/base/speedtest): the node test of the cluster and the measurement of this browser
 // against the panel, which works like the one of the pods (latency, then download, then upload).
 
 import { useQuery } from "@tanstack/react-query"

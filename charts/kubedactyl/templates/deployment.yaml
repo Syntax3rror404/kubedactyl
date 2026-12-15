@@ -91,7 +91,7 @@ spec:
                   key: setup-token
                   optional: true
             {{- end }}
-            # The panel image: the self-upgrade job and the pods of the speed test run it.
+            # The panel image: the self-upgrade job and the pods of the speedtest run it.
             - name: KUBEDACTYL_IMAGE
               value: {{ include "kubedactyl.image" . | quote }}
             {{- if include "kubedactyl.selfUpgrade" . }}

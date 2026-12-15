@@ -1,6 +1,6 @@
 // Command kubedactyl is the panel: one binary with the web interface, the REST/websocket API and
 // the Kubernetes controllers. `kubedactyl upgrade …` runs the self-upgrade job instead, `kubedactyl speedtest …`
-// the pods of the speed test.
+// the pods of the speedtest.
 // main.go only parses the configuration and starts the parts that wiring.go puts together.
 package main
 
@@ -59,10 +59,10 @@ type config struct {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	// `kubedactyl speedtest …` runs in the pods of the speed test, `upgrade …` inside the self-upgrade job.
+	// `kubedactyl speedtest …` runs in the pods of the speedtest, `upgrade …` inside the self-upgrade job.
 	if len(os.Args) > 1 && os.Args[1] == "speedtest" {
 		if err := speedtest.Main(ctx, os.Args[2:]); err != nil {
-			cli.Fatal(cli.SetupLogging(false), "speed test failed", err)
+			cli.Fatal(cli.SetupLogging(false), "speedtest failed", err)
 		}
 		return
 	}

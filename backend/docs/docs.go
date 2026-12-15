@@ -3022,14 +3022,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "The last speed test of the nodes; nodes without result are still to come while it runs.",
+                "description": "The last speedtest of the nodes; nodes without result are still to come while it runs.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Speed test"
+                    "Speedtest"
                 ],
-                "summary": "Node speed test",
+                "summary": "Node speedtest",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -3053,9 +3053,9 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Speed test"
+                    "Speedtest"
                 ],
-                "summary": "Start the node speed test",
+                "summary": "Start the node speedtest",
                 "parameters": [
                     {
                         "description": "What the browser measured",
@@ -3089,14 +3089,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Random bytes for the speed test of the browser, at most 8000000. Like the speed test API of\nCloudflare. Does not count against the request limit.",
+                "description": "Random bytes for the speedtest of the browser, at most 8000000. Like the speedtest API of\nCloudflare. Does not count against the request limit.",
                 "produces": [
                     "application/octet-stream"
                 ],
                 "tags": [
-                    "Speed test"
+                    "Speedtest"
                 ],
-                "summary": "Speed test download",
+                "summary": "Speedtest download",
                 "parameters": [
                     {
                         "type": "integer",
@@ -3123,14 +3123,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Reads and drops the body for the speed test of the browser. Like the speed test API of\nCloudflare. Does not count against the request limit.",
+                "description": "Reads and drops the body for the speedtest of the browser. Like the speedtest API of\nCloudflare. Does not count against the request limit.",
                 "consumes": [
                     "application/octet-stream"
                 ],
                 "tags": [
-                    "Speed test"
+                    "Speedtest"
                 ],
-                "summary": "Speed test upload",
+                "summary": "Speedtest upload",
                 "responses": {
                     "204": {
                         "description": "No Content"
@@ -3991,7 +3991,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "speedtestServer": {
-                    "description": "SpeedtestServer is the internet server the speed test of the nodes measures against: an\naddress with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.\nEmpty: https://speed.cloudflare.com.\n+optional\n+kubebuilder:validation:MaxLength=2000",
+                    "description": "SpeedtestServer is the internet server the speedtest of the nodes measures against: an\naddress with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.\nEmpty: https://speed.cloudflare.com.\n+optional\n+kubebuilder:validation:MaxLength=2000",
                     "type": "string"
                 },
                 "storageClasses": {
@@ -4218,7 +4218,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "speedtestServer": {
-                    "description": "SpeedtestServer is the internet server the speed test of the nodes measures against: an\naddress with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.\nEmpty: https://speed.cloudflare.com.\n+optional\n+kubebuilder:validation:MaxLength=2000",
+                    "description": "SpeedtestServer is the internet server the speedtest of the nodes measures against: an\naddress with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.\nEmpty: https://speed.cloudflare.com.\n+optional\n+kubebuilder:validation:MaxLength=2000",
                     "type": "string"
                 },
                 "storageClasses": {
@@ -6384,7 +6384,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "peer": {
-                    "description": "Peer is the node it measured to (empty with a single node).",
+                    "description": "Peer is the node it measured to; empty: no other node to measure to.",
                     "type": "string"
                 }
             }

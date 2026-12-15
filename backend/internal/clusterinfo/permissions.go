@@ -92,7 +92,7 @@ func (s *Service) permissionChecks() []permissionCheck {
 		{label: "Manage secrets", verb: "create", resource: "secrets", scope: "panel"},
 		{label: "Store the OIDC client secret", verb: "patch", resource: "secrets", name: settings.OIDCSecret,
 			scope: "panel"},
-		{label: "Start hardware probes and speed tests", verb: "create", resource: "pods", scope: "panel"},
+		{label: "Start hardware probes and speedtests", verb: "create", resource: "pods", scope: "panel"},
 		{label: "Store hardware probe results", verb: "update", resource: "configmaps", name: hardwareCacheCM,
 			scope: "panel"},
 		{label: "Create pods", verb: "create", resource: "pods", scope: "tenant"},

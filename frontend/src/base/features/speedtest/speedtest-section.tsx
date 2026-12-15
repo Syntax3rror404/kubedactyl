@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils"
 
 const steps = { latency: "Latency", down: "Download", up: "Upload" }
 
-/** Speed test (admins): this browser to the panel, then every node to the next one and to the internet server. */
+/** Speedtest (admins): this browser to the panel, then every node to the next one and to the internet server. */
 export function SpeedtestSection() {
   const { isAdmin } = useAuth()
   return isAdmin ? <Speedtest /> : null
@@ -27,7 +27,7 @@ export function SpeedtestSection() {
  */
 function Speedtest() {
   const run = useSpeedtest()
-  const start = useStartSpeedtest({ onError: failed("start the speed test") })
+  const start = useStartSpeedtest({ onError: failed("start the speedtest") })
   const browser = useBrowserSpeedtest({
     onError: failed("measure this browser"),
     onSettled: (result) => start.mutate(result),
@@ -46,7 +46,7 @@ function Speedtest() {
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">Speed test</h2>
+        <h2 className="text-lg font-semibold tracking-tight">Speedtest</h2>
         <Button variant="outline" disabled={running} onClick={() => browser.mutate()}>
           {running ? <Spinner /> : <GaugeIcon />}
           Run

@@ -47,7 +47,7 @@ func TestCheckPermissions(t *testing.T) {
 	}{
 		{"Read the Cilium config", appsettings.CiliumConfig.Namespace, true, false},
 		{"Read pod metrics", userNS.Name, true, false},
-		{"Start hardware probes and speed tests", testutil.Namespace, true, false},
+		{"Start hardware probes and speedtests", testutil.Namespace, true, false},
 		{"Attach to pods", userNS.Name, false, true},
 	}
 	for _, c := range cases {

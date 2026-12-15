@@ -476,8 +476,8 @@ definitions:
         type: integer
       speedtestServer:
         description: |-
-          SpeedtestServer is the internet server the speed test of the nodes measures against: an
-          address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+          SpeedtestServer is the internet server the speedtest of the nodes measures against: an
+          address with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
           Empty: https://speed.cloudflare.com.
           +optional
           +kubebuilder:validation:MaxLength=2000
@@ -724,8 +724,8 @@ definitions:
         type: integer
       speedtestServer:
         description: |-
-          SpeedtestServer is the internet server the speed test of the nodes measures against: an
-          address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+          SpeedtestServer is the internet server the speedtest of the nodes measures against: an
+          address with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
           Empty: https://speed.cloudflare.com.
           +optional
           +kubebuilder:validation:MaxLength=2000
@@ -2328,7 +2328,8 @@ definitions:
       node:
         type: string
       peer:
-        description: Peer is the node it measured to (empty with a single node).
+        description: 'Peer is the node it measured to; empty: no other node to measure
+          to.'
         type: string
     required:
     - cluster
@@ -5503,7 +5504,7 @@ paths:
       - Auth
   /speedtest:
     get:
-      description: The last speed test of the nodes; nodes without result are still
+      description: The last speedtest of the nodes; nodes without result are still
         to come while it runs.
       produces:
       - application/json
@@ -5514,9 +5515,9 @@ paths:
             $ref: '#/definitions/speedtest.Run'
       security:
       - BearerAuth: []
-      summary: Node speed test
+      summary: Node speedtest
       tags:
-      - Speed test
+      - Speedtest
     post:
       consumes:
       - application/json
@@ -5543,13 +5544,13 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Start the node speed test
+      summary: Start the node speedtest
       tags:
-      - Speed test
+      - Speedtest
   /speedtest/__down:
     get:
       description: |-
-        Random bytes for the speed test of the browser, at most 8000000. Like the speed test API of
+        Random bytes for the speedtest of the browser, at most 8000000. Like the speedtest API of
         Cloudflare. Does not count against the request limit.
       parameters:
       - description: How many bytes
@@ -5566,24 +5567,24 @@ paths:
             type: file
       security:
       - BearerAuth: []
-      summary: Speed test download
+      summary: Speedtest download
       tags:
-      - Speed test
+      - Speedtest
   /speedtest/__up:
     post:
       consumes:
       - application/octet-stream
       description: |-
-        Reads and drops the body for the speed test of the browser. Like the speed test API of
+        Reads and drops the body for the speedtest of the browser. Like the speedtest API of
         Cloudflare. Does not count against the request limit.
       responses:
         "204":
           description: No Content
       security:
       - BearerAuth: []
-      summary: Speed test upload
+      summary: Speedtest upload
       tags:
-      - Speed test
+      - Speedtest
   /upgrade:
     get:
       description: |-

@@ -7,7 +7,7 @@ import (
 	"app/base/validation"
 )
 
-// registerSpeedtest adds the speed test to m (mounted at /api) and adm (its Admin group). The speed test of the
+// registerSpeedtest adds the speedtest to m (mounted at /api) and adm (its Admin group). The speedtest of the
 // browser sends many requests within seconds: they do not count against the request limit.
 func (a *API) registerSpeedtest(m, adm *Mux) {
 	adm.Handle("GET /speedtest", a.getSpeedtest)
@@ -19,10 +19,10 @@ func (a *API) registerSpeedtest(m, adm *Mux) {
 
 // getSpeedtestDown godoc
 //
-//	@Summary		Speed test download
-//	@Description	Random bytes for the speed test of the browser, at most 8000000. Like the speed test API of
+//	@Summary		Speedtest download
+//	@Description	Random bytes for the speedtest of the browser, at most 8000000. Like the speedtest API of
 //	@Description	Cloudflare. Does not count against the request limit.
-//	@Tags			Speed test
+//	@Tags			Speedtest
 //	@Produce		octet-stream
 //	@Param			bytes	query	int	true	"How many bytes"
 //	@Success		200		{file}	binary
@@ -32,10 +32,10 @@ func (a *API) getSpeedtestDown(w http.ResponseWriter, r *http.Request) { speedte
 
 // postSpeedtestUp godoc
 //
-//	@Summary		Speed test upload
-//	@Description	Reads and drops the body for the speed test of the browser. Like the speed test API of
+//	@Summary		Speedtest upload
+//	@Description	Reads and drops the body for the speedtest of the browser. Like the speedtest API of
 //	@Description	Cloudflare. Does not count against the request limit.
-//	@Tags			Speed test
+//	@Tags			Speedtest
 //	@Accept			octet-stream
 //	@Success		204
 //	@Security		BearerAuth
@@ -44,9 +44,9 @@ func (a *API) postSpeedtestUp(w http.ResponseWriter, r *http.Request) { speedtes
 
 // getSpeedtest godoc
 //
-//	@Summary		Node speed test
-//	@Description	The last speed test of the nodes; nodes without result are still to come while it runs.
-//	@Tags			Speed test
+//	@Summary		Node speedtest
+//	@Description	The last speedtest of the nodes; nodes without result are still to come while it runs.
+//	@Tags			Speedtest
 //	@Produce		json
 //	@Success		200	{object}	speedtest.Run
 //	@Security		BearerAuth
@@ -71,11 +71,11 @@ func (req StartSpeedtestRequest) Validate() error {
 
 // startSpeedtest godoc
 //
-//	@Summary		Start the node speed test
+//	@Summary		Start the node speedtest
 //	@Description	Every ready node measures to the next node and to the internet server of the settings, one
 //	@Description	node after the other, in short-lived pods of the panel image in the panel namespace. The run keeps
 //	@Description	the result of the browser, if given; a panel outside the cluster keeps only that.
-//	@Tags			Speed test
+//	@Tags			Speedtest
 //	@Accept			json
 //	@Produce		json
 //	@Param			body	body		StartSpeedtestRequest	false	"What the browser measured"
@@ -95,9 +95,9 @@ func (a *API) startSpeedtest(w http.ResponseWriter, r *http.Request) {
 	}
 	run, err := a.Speedtest.Start(spec.SpeedtestServer, req.Browser)
 	if err != nil {
-		a.Fail(w, r, Conflict(err))
+		a.Fail(w, r, err)
 		return
 	}
-	a.Audit(r, "speed test started", "server", spec.SpeedtestServer)
+	a.Audit(r, "speedtest started", "server", spec.SpeedtestServer)
 	JSON(w, http.StatusAccepted, run)
 }

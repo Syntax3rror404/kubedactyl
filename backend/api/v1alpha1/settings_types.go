@@ -38,8 +38,8 @@ type PanelSettingsSpec struct {
 	// keeps working.
 	// +optional
 	DisableAPIDocs bool `json:"disableApiDocs,omitempty"`
-	// SpeedtestServer is the internet server the speed test of the nodes measures against: an
-	// address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+	// SpeedtestServer is the internet server the speedtest of the nodes measures against: an
+	// address with the speedtest API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
 	// Empty: https://speed.cloudflare.com.
 	// +optional
 	// +kubebuilder:validation:MaxLength=2000

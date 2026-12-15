@@ -42,7 +42,7 @@ export const upgradeNote = "Game servers keep running."
 /** Colors of the light rays and particles behind the sign-in page (the brand's light tones). */
 export const authColors = { rays: "rgba(16, 185, 129, 0.22)", light: "#059669", dark: "#6ee7b7" }
 
-/** The API prefix of the cluster a page shows, for the base's requests about the cluster (speed test). */
+/** The API prefix of the cluster a page shows, for the base's requests about the cluster (speedtest). */
 export const clusterApi = ""
 
 /** Data a saved setting changes besides the base's own: health checks, server addresses, the egg library. */

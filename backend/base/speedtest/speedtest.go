@@ -1,5 +1,5 @@
 // Package speedtest measures how fast data moves between the browser and the panel, between the nodes and from
-// every node to a server on the internet. Every side speaks the speed test API of Cloudflare (GET /__down?bytes=N,
+// every node to a server on the internet. Every side speaks the speedtest API of Cloudflare (GET /__down?bytes=N,
 // POST /__up), so the panel, the pods on the nodes and speed.cloudflare.com are measured the same way.
 package speedtest
 
@@ -109,7 +109,7 @@ func Up(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Measure measures against server (the address the speed test API is below): the latency, then the download,
+// Measure measures against server (the address the speedtest API is below): the latency, then the download,
 // then the upload. live gets the step and its rate so far, eight times a phase at most.
 func Measure(ctx context.Context, server string, live func(step string, mbps float64)) (Result, error) {
 	server = strings.TrimSuffix(server, "/")
@@ -207,9 +207,9 @@ func transfer(ctx context.Context, method, server string, n int) error {
 	return nil
 }
 
-// Main runs the speed test command of the pods on the nodes:
+// Main runs the speedtest command of the pods on the nodes:
 //
-//	serve                 answers the speed test API on port 8080 until the pod is deleted
+//	serve                 answers the speedtest API on port 8080 until the pod is deleted
 //	measure <server>...   measures against each server, printing a JSON line with Live while it measures and a
 //	                      last one with the Outcome of each server
 func Main(ctx context.Context, args []string) error {

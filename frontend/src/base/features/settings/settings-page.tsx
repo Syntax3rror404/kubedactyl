@@ -25,7 +25,7 @@ const header = { title: "Settings" }
 
 /**
  * /settings (admins): branding, legal texts, security (session and token lifetimes, API docs), single sign-on, the
- * speed test server, panel updates and software versions, with the app's settings and cards (app/settings.ts) in
+ * speedtest server, panel updates and software versions, with the app's settings and cards (app/settings.ts) in
  * between.
  */
 export function PanelSettingsPage() {

@@ -10,7 +10,8 @@
 # own namespace also without volumes, added capabilities or an unconfined seccomp profile),
 # services without external IPs, its own two secrets and (with self-upgrades) exactly the upgrade job. Checked by
 # the API server; keep in sync with the panel code (tenancy, gameserver pods, the hardware
-# probe pod in clusterinfo/hardware.go, selfupgrade.JobFor).
+# probe pod in clusterinfo/hardware.go, the speedtest pods in base/speedtest/nodes.go,
+# selfupgrade.JobFor).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -53,7 +54,7 @@ spec:
       expression: request.resource.resource
     - name: newPod
       expression: "variables.resource == 'pods' && request.operation != 'DELETE'"
-    # The hardware probe and speed test pods: the namespace also holds the session key and the upgrade job's token.
+    # The hardware probe and speedtest pods: the namespace also holds the session key and the upgrade job's token.
     - name: panelPod
       expression: "variables.newPod && request.namespace == '{{ $ns }}'"
     {{- if include "kubedactyl.selfUpgrade" . }}

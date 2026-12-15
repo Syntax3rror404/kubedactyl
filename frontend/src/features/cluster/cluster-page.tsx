@@ -13,7 +13,7 @@ import { AuthCard, ConnectionCard, PermissionsCard } from "@/features/cluster/co
 import { NodeCard } from "@/features/cluster/node-card"
 import { useClusterIdentity, useClusterNodes, useProbeNodes } from "@/lib/queries"
 
-/** /cluster (admins): nodes with hardware and usage, totals, the speed test, connection, identity and permissions. */
+/** /cluster (admins): nodes with hardware and usage, totals, the speedtest, connection, identity and permissions. */
 export function ClusterPage() {
   const nodes = useClusterNodes()
   const identity = useClusterIdentity()

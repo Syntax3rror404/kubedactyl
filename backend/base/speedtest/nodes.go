@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +24,7 @@ import (
 )
 
 // ErrRunning refuses a second node test while one runs.
-var ErrRunning = errors.New("a speed test is running")
+var ErrRunning = errors.New("a speedtest is running")
 
 // noImage ends the run of a panel outside the cluster at once, keeping only the browser's result.
 const noImage = "the node test runs only in the cluster"
@@ -55,7 +56,7 @@ type Run struct {
 // NodeResult is what one node measured; an Outcome without Result and Error is still to come.
 type NodeResult struct {
 	Node string `json:"node"`
-	// Peer is the node it measured to (empty with a single node).
+	// Peer is the node it measured to; empty: no other node to measure to.
 	Peer     string  `json:"peer,omitempty"`
 	Cluster  Outcome `json:"cluster"`
 	Internet Outcome `json:"internet"`
@@ -126,7 +127,7 @@ func (r *Runner) Start(server string, browser *Result) (Run, error) {
 			}
 		})
 		if err != nil {
-			r.Log.Warn("speed test failed", "err", err)
+			r.Log.Warn("speedtest failed", "err", err)
 		}
 	}()
 	return r.Last(), nil
@@ -141,7 +142,8 @@ func (r *Runner) update(change func(run *Run)) {
 
 // measure runs the test:
 //  1. removes pods an earlier panel left behind and lists the ready nodes,
-//  2. starts a pod that answers the speed test API on every node,
+//  2. starts a pod that answers the speedtest API on every node; a node whose pod does not start gets the error
+//     as its result and the others measure without it,
 //  3. node by node starts a pod that measures to the next node's pod and to the internet server; one node at a
 //     time, so the nodes do not share the bandwidth they measure,
 //  4. removes the pods.
@@ -152,21 +154,22 @@ func (r *Runner) measure(ctx context.Context, server string) error {
 	if err != nil {
 		return err
 	}
-	results := make([]NodeResult, len(nodes))
-	for i, n := range nodes {
-		results[i] = NodeResult{Node: n}
-		if len(nodes) > 1 {
-			results[i].Peer = nodes[(i+1)%len(nodes)]
-		}
-	}
-	r.update(func(run *Run) { run.Nodes = results })
-	ips := map[string]string{}
+	r.update(func(run *Run) { run.Nodes = plan(nodes, nil) })
+	ips, broken := map[string]string{}, map[string]error{}
 	for _, n := range nodes {
 		if ips[n], err = r.startServer(ctx, n); err != nil {
-			return fmt.Errorf("starting the pod on %s: %w", n, err)
+			broken[n] = fmt.Errorf("the pod did not start: %w", err)
 		}
 	}
+	results := plan(nodes, broken)
+	r.update(func(run *Run) { run.Nodes = slices.Clone(results) })
+	if len(broken) == len(nodes) {
+		return errors.New("no node could start its pod")
+	}
 	for i, res := range results {
+		if broken[res.Node] != nil {
+			continue
+		}
 		servers, targets := []string{server}, []string{"internet"}
 		if res.Peer != "" {
 			servers, targets = []string{"http://" + ips[res.Peer] + ":" + port, server}, []string{"cluster", "internet"}
@@ -183,6 +186,27 @@ func (r *Runner) measure(ctx context.Context, server string) error {
 		})
 	}
 	return nil
+}
+
+// plan lists the nodes in the order they measure: each one to the next working node, the last to the first. A broken
+// node has its error as the result and is nobody's peer.
+func plan(nodes []string, broken map[string]error) []NodeResult {
+	results := make([]NodeResult, len(nodes))
+	var working []int
+	for i, n := range nodes {
+		results[i].Node = n
+		if err := broken[n]; err != nil {
+			results[i].Internet.Error = err.Error()
+			continue
+		}
+		working = append(working, i)
+	}
+	if len(working) > 1 {
+		for k, i := range working {
+			results[i].Peer = nodes[working[(k+1)%len(working)]]
+		}
+	}
+	return results
 }
 
 // withOutcomes fills in what the measure pod of a node printed: the peer first, if there is one.
@@ -298,7 +322,7 @@ func (r *Runner) removePods(ctx context.Context) {
 		}
 	}
 	if err != nil {
-		r.Log.Warn("removing the speed test pods", "err", err)
+		r.Log.Warn("removing the speedtest pods", "err", err)
 	}
 }
 

@@ -1,5 +1,5 @@
 // Shapes of the base API (backend/base/api): sign-in, setup, the own account, users, invites, the panel settings,
-// upgrades and the speed test. Generated into the app's lib/api.gen.ts with the app's parts flattened in
+// upgrades and the speedtest. Generated into the app's lib/api.gen.ts with the app's parts flattened in
 // (backend/app/views.go).
 
 export type {

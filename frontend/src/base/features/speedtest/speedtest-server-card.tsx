@@ -4,14 +4,14 @@ import { SettingsCard, SettingsField } from "@/base/features/settings/settings-c
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { Input } from "@/components/ui/input"
 
-/** The internet server of the node speed test (settings page). */
+/** The internet server of the node speedtest (settings page). */
 export function SpeedtestServerCard({ draft, onChange, errors }: SettingsCardProps) {
   return (
-    <SettingsCard icon={GaugeIcon} title="Speed test" description="The nodes measure their internet against it.">
+    <SettingsCard icon={GaugeIcon} title="Speedtest" description="The nodes measure their internet against it.">
       <SettingsField
         id="speedtestServer"
         label="Server"
-        hint="Needs the speed test API of Cloudflare."
+        hint="Needs the speedtest API of Cloudflare."
         error={errors.speedtestServer}
       >
         {(control) => (

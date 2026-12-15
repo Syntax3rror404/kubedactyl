@@ -3,16 +3,25 @@ package speedtest
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	k8sfake "k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
+
+	"app/base/kube"
 )
 
-// server answers the speed test API like the pods on the nodes do.
+// server answers the speedtest API like the pods on the nodes do.
 func server(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -47,7 +56,7 @@ func TestMeasureFailsOnAnError(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 	if _, err := Measure(context.Background(), srv.URL, func(string, float64) {}); err == nil {
-		t.Error("want an error from a server without the speed test API")
+		t.Error("want an error from a server without the speedtest API")
 	}
 }
 
@@ -88,6 +97,60 @@ func TestWithOutcomes(t *testing.T) {
 	got = withOutcomes(NodeResult{Node: "n1", Peer: "n2"}, nil, errors.New("pod failed"))
 	if got.Cluster.Error != "pod failed" || got.Internet.Error != "pod failed" {
 		t.Errorf("failed pod: %+v", got)
+	}
+}
+
+// TestMeasureWithoutABrokenNode: a node whose pod does not start keeps its own error, the others measure without it.
+func TestMeasureWithoutABrokenNode(t *testing.T) {
+	var objs []runtime.Object
+	for _, name := range []string{"n1", "n2", "n3"} {
+		objs = append(objs, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name}, Status: corev1.NodeStatus{
+			Conditions: []corev1.NodeCondition{{Type: corev1.NodeReady, Status: corev1.ConditionTrue}}}})
+	}
+	cs, count := k8sfake.NewClientset(objs...), 0
+	cs.PrependReactor("create", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		p := a.(k8stesting.CreateAction).GetObject().(*corev1.Pod)
+		count++
+		p.Name, p.Status.Phase = fmt.Sprintf("pod-%d", count), corev1.PodRunning
+		if p.Spec.Containers[0].Args[1] == "measure" {
+			p.Status.Phase = corev1.PodSucceeded
+		}
+		if p.Spec.NodeName == "n2" {
+			p.Status.Phase = corev1.PodFailed
+		}
+		return false, nil, nil
+	})
+	r := &Runner{Kube: &kube.Client{Clientset: cs}, Image: "panel:1", Log: slog.New(slog.DiscardHandler)}
+	if err := r.measure(t.Context(), DefaultServer); err != nil {
+		t.Fatal(err)
+	}
+	nodes := r.Last().Nodes
+	if nodes[0].Peer != "n3" || nodes[1].Peer != "" || nodes[2].Peer != "n1" {
+		t.Errorf("peers = %q, %q, %q; want n3, none, n1", nodes[0].Peer, nodes[1].Peer, nodes[2].Peer)
+	}
+	const broken = "the pod did not start"
+	if !strings.HasPrefix(nodes[1].Internet.Error, broken) || strings.HasPrefix(nodes[0].Internet.Error, broken) {
+		t.Errorf("errors = %q, %q; want only n2 broken", nodes[0].Internet.Error, nodes[1].Internet.Error)
+	}
+}
+
+func TestPlan(t *testing.T) {
+	err := errors.New("no pod")
+	for name, tc := range map[string]struct {
+		nodes  []string
+		broken map[string]error
+		peers  []string
+	}{
+		"ring":               {[]string{"a", "b", "c"}, nil, []string{"b", "c", "a"}},
+		"single node":        {[]string{"a"}, nil, []string{""}},
+		"last one broken":    {[]string{"a", "b", "c"}, map[string]error{"c": err}, []string{"b", "a", ""}},
+		"only one node left": {[]string{"a", "b"}, map[string]error{"a": err}, []string{"", ""}},
+	} {
+		for i, res := range plan(tc.nodes, tc.broken) {
+			if res.Peer != tc.peers[i] || (res.Internet.Error != "") != (tc.broken[res.Node] != nil) {
+				t.Errorf("%s: %+v, want peer %q", name, res, tc.peers[i])
+			}
+		}
 	}
 }
 
