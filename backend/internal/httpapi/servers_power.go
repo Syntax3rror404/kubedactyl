@@ -87,12 +87,8 @@ func (a *API) sendCommand(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := a.Ops.Command(r.Context(), gs, req.Command); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "console command sent", "server", gs.Name, "command", req.Command)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Ops.Command(r.Context(), gs, req.Command)
+	a.Done(w, r, err, "console command sent", "server", gs.Name, "command", req.Command)
 }
 
 // reinstallServer godoc

@@ -117,12 +117,8 @@ func (a *API) createFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := inRoot(req.Root, req.Name)
-	if err := a.Files.Manager.CreateFolder(r.Context(), files.RefOf(gs), folder, deny); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "folder created", "server", gs.Name, "folder", folder)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Files.Manager.CreateFolder(r.Context(), files.RefOf(gs), folder, deny)
+	a.Done(w, r, err, "folder created", "server", gs.Name, "folder", folder)
 }
 
 // deleteFiles godoc
@@ -149,12 +145,8 @@ func (a *API) deleteFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dir := cleanDir(req.Root)
-	if err := a.Files.Manager.Delete(r.Context(), files.RefOf(gs), dir, req.Files, deny); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "files deleted", "server", gs.Name, "folder", dir, "files", req.Files)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Files.Manager.Delete(r.Context(), files.RefOf(gs), dir, req.Files, deny)
+	a.Done(w, r, err, "files deleted", "server", gs.Name, "folder", dir, "files", req.Files)
 }
 
 // renameFile godoc
@@ -183,12 +175,8 @@ func (a *API) renameFile(w http.ResponseWriter, r *http.Request) {
 	}
 	from := inRoot(req.Root, req.From)
 	to := inRoot(req.Root, req.To)
-	if err := a.Files.Manager.Rename(r.Context(), files.RefOf(gs), from, to, deny); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "file renamed", "server", gs.Name, "from", from, "to", to)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Files.Manager.Rename(r.Context(), files.RefOf(gs), from, to, deny)
+	a.Done(w, r, err, "file renamed", "server", gs.Name, "from", from, "to", to)
 }
 
 // uploadFiles godoc

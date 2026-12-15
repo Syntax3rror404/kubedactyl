@@ -70,7 +70,9 @@ Measures for exposing the panel to the internet:
   back to UID 988 as root, without following links. The panel uses a files pod only when its server controls it
   (owner reference; otherwise 409). The copy pod of a storage migration runs as root with only `CHOWN`,
   `DAC_OVERRIDE`, `FOWNER` and `FSETID` (to keep owners and modes) and reads the old volume read-only; it runs
-  fixed commands, no user code.
+  fixed commands, no user code. The pods of the speed test run the panel image as UID 65532 with a read-only root
+  filesystem, no capabilities and no service account token in the panel namespace; the panel reads their results
+  from the pod log (no exec) and deletes them afterwards.
 - **File manager:** symbolic links (made by the game, a plugin or an archive) never lead out of the volume:
   every read, download, listing, write, extraction and download target is resolved first (404 outside), and the
   egg's `file_denylist` applies to where a link really points. The editor reads at most its limit plus one

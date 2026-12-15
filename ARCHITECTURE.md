@@ -188,7 +188,8 @@ tests enforce the ones marked (enforced).
   server is `serverGuard` (`servers_access.go`, passes the server on in the context).
 - **Handlers only translate HTTP** (`internal/httpapi`): decode the request → load the object (`loadServer`,
   `loadEgg`, `loadUser`) → call the domain package → log changes with `a.Audit(r, "…", key, value)` → respond
-  (`api.JSON`).
+  (`api.JSON`). A change without a result ends with `a.Done(w, r, err, "…", key, value)`: the error through
+  `a.Fail`, else the audit line and 204.
   Rules and multi-step logic live in the domain packages: `serverctl` (power, reinstall, suspend), `eggstore`
   (create, import, update, delete eggs), `users` (accounts, last-admin rule), `settings`, `files`, `schedule`,
   `gameserver` (building pods, validating resources, ports and variables).

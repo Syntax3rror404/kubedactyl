@@ -149,10 +149,6 @@ func (a *API) deleteBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PathValue("backup")
-	if err := a.Files.DeleteBackup(r.Context(), files.RefOf(gs), name); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "backup deleted", "server", gs.Name, "backup", name)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Files.DeleteBackup(r.Context(), files.RefOf(gs), name)
+	a.Done(w, r, err, "backup deleted", "server", gs.Name, "backup", name)
 }

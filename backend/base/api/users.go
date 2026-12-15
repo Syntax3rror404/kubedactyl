@@ -280,10 +280,6 @@ func (a *API) deleteUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := a.Users.Delete(r.Context(), u, PrincipalOf(r).User.Name); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "user deleted", "user", u.Name)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Users.Delete(r.Context(), u, PrincipalOf(r).User.Name)
+	a.Done(w, r, err, "user deleted", "user", u.Name)
 }

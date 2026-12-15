@@ -30,6 +30,7 @@ import (
 	"app/base/httpserver"
 	"app/base/kube"
 	"app/base/settings"
+	"app/base/speedtest"
 	"app/base/users"
 	"app/internal/appsettings"
 	"app/internal/appusers"
@@ -125,6 +126,7 @@ func newHarness(t *testing.T) *harness {
 			Limiter:        auth.NewLimiter(5, 60e9),
 			ClientLimiter:  auth.NewLimiter(20, 60e9),
 			AccountLimiter: auth.NewLimiter(30, 60e9),
+			Speedtest:      &speedtest.Runner{Log: testutil.Logger()},
 		},
 		Opts:        gameserver.Options{Namespace: sysNS},
 		Eggs:        &eggstore.Store{Client: c, Reader: c, Namespace: sysNS},
@@ -404,7 +406,8 @@ func TestAdminOnlyEndpoints(t *testing.T) {
 		{"POST", "/api/eggs/paper/update-from-url"}, {"POST", "/api/eggs/import"}, {"GET", "/api/users/bob"},
 		{"PATCH", "/api/users/bob"}, {"GET", "/api/egg-library"}, {"GET", "/api/egg-library/egg"},
 		{"GET", "/api/egg-library/repository"}, {"POST", "/api/servers/alice-srv/migrate"},
-		{"POST", "/api/servers/alice-srv/migrate/cancel"},
+		{"POST", "/api/servers/alice-srv/migrate/cancel"}, {"GET", "/api/speedtest"}, {"POST", "/api/speedtest"},
+		{"GET", "/api/speedtest/__down"}, {"POST", "/api/speedtest/__up"},
 	} {
 		code, body := h.do(r.method, r.path, alice, map[string]string{})
 		expect(t, "user "+r.method+" "+r.path, code, 403, body)

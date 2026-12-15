@@ -107,12 +107,8 @@ func (a *API) saveImport(w http.ResponseWriter, r *http.Request, data []byte, so
 //	@Security	BearerAuth
 //	@Router		/eggs/{egg} [delete]
 func (a *API) deleteEgg(w http.ResponseWriter, r *http.Request) {
-	if err := a.Eggs.Delete(r.Context(), r.PathValue("egg")); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "egg deleted", "egg", r.PathValue("egg"))
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Eggs.Delete(r.Context(), r.PathValue("egg"))
+	a.Done(w, r, err, "egg deleted", "egg", r.PathValue("egg"))
 }
 
 // createEgg godoc

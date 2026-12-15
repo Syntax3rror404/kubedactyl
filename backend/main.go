@@ -1,5 +1,6 @@
 // Command kubedactyl is the panel: one binary with the web interface, the REST/websocket API and
-// the Kubernetes controllers. `kubedactyl upgrade …` runs the self-upgrade job instead.
+// the Kubernetes controllers. `kubedactyl upgrade …` runs the self-upgrade job instead, `kubedactyl speedtest …`
+// the pods of the speed test.
 // main.go only parses the configuration and starts the parts that wiring.go puts together.
 package main
 
@@ -22,6 +23,7 @@ import (
 	"app/base/kube"
 	"app/base/selfupgrade"
 	"app/base/settings"
+	"app/base/speedtest"
 	"app/docs" // generated with: go tool swag init
 	"app/internal/gameserver"
 	"app/web"
@@ -57,7 +59,13 @@ type config struct {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	// `kubedactyl upgrade …` runs inside the self-upgrade job.
+	// `kubedactyl speedtest …` runs in the pods of the speed test, `upgrade …` inside the self-upgrade job.
+	if len(os.Args) > 1 && os.Args[1] == "speedtest" {
+		if err := speedtest.Main(ctx, os.Args[2:]); err != nil {
+			cli.Fatal(cli.SetupLogging(false), "speed test failed", err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "upgrade" {
 		log := cli.SetupLogging(false)
 		if err := selfupgrade.Main(ctx, os.Args[2:], appVersion, log); err != nil {

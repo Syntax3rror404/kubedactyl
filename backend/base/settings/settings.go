@@ -21,6 +21,7 @@ import (
 	"app/app"
 	"app/base/auth"
 	"app/base/kube"
+	"app/base/speedtest"
 	"app/base/validation"
 )
 
@@ -67,6 +68,7 @@ func (s *Store) Get(ctx context.Context) (v1alpha1.PanelSettingsSpec, error) {
 	obj.Spec.APITokenMaxDays = cmp.Or(obj.Spec.APITokenMaxDays, DefaultAPITokenMaxDays)
 	obj.Spec.KubeAPIQPS = cmp.Or(obj.Spec.KubeAPIQPS, DefaultKubeAPIQPS)
 	obj.Spec.KubeAPIUserQPS = cmp.Or(obj.Spec.KubeAPIUserQPS, DefaultKubeAPIUserQPS)
+	obj.Spec.SpeedtestServer = cmp.Or(obj.Spec.SpeedtestServer, speedtest.DefaultServer)
 	obj.Spec.OIDC.UsernameClaim = cmp.Or(obj.Spec.OIDC.UsernameClaim, auth.DefaultUsernameClaim)
 	obj.Spec.OIDC.GroupsClaim = cmp.Or(obj.Spec.OIDC.GroupsClaim, auth.DefaultGroupsClaim)
 	if s.App != nil {
@@ -233,6 +235,7 @@ func (s *Store) Validate(ctx context.Context, spec v1alpha1.PanelSettingsSpec) (
 	spec.PrivacyPolicy = strings.TrimSpace(spec.PrivacyPolicy)
 	spec.BrandName = strings.TrimSpace(spec.BrandName)
 	spec.BrandTagline = strings.TrimSpace(spec.BrandTagline)
+	spec.SpeedtestServer = strings.TrimSpace(spec.SpeedtestServer)
 	errs := checkFields(spec)
 	if s.App != nil {
 		var err error
@@ -282,8 +285,11 @@ func checkFields(spec v1alpha1.PanelSettingsSpec) validation.Errors {
 			errs[f.field] = fmt.Sprintf("too long (%d of %d characters)", n, f.max)
 		}
 	}
-	for field, url := range map[string]string{"brandLogo": spec.BrandLogo, "favicon": spec.Favicon} {
-		if err := checkBrandImage(url); err != nil {
+	if err := speedtest.CheckServer(spec.SpeedtestServer); err != nil {
+		errs["speedtestServer"] = err.Error()
+	}
+	for field, image := range map[string]string{"brandLogo": spec.BrandLogo, "favicon": spec.Favicon} {
+		if err := checkBrandImage(image); err != nil {
 			errs[field] = err.Error()
 		}
 	}

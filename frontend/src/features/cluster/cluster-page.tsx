@@ -2,6 +2,7 @@ import { RefreshCwIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { QueryState } from "@/base/components/query-state"
+import { SpeedtestSection } from "@/base/features/speedtest/speedtest-section"
 import { PageHeader } from "@/base/layout/page-header"
 import { formatRelativeTime, plural } from "@/base/lib/format"
 import { failed } from "@/base/lib/queries"
@@ -12,7 +13,7 @@ import { AuthCard, ConnectionCard, PermissionsCard } from "@/features/cluster/co
 import { NodeCard } from "@/features/cluster/node-card"
 import { useClusterIdentity, useClusterNodes, useProbeNodes } from "@/lib/queries"
 
-/** /cluster (admins): nodes with hardware and usage, totals, connection, identity and permissions. */
+/** /cluster (admins): nodes with hardware and usage, totals, the speed test, connection, identity and permissions. */
 export function ClusterPage() {
   const nodes = useClusterNodes()
   const identity = useClusterIdentity()
@@ -67,6 +68,8 @@ export function ClusterPage() {
           </>
         )}
       </QueryState>
+
+      <SpeedtestSection />
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold tracking-tight">Access</h2>

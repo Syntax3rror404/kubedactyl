@@ -17,6 +17,7 @@ import (
 	"app/base/kube"
 	"app/base/selfupgrade"
 	"app/base/settings"
+	"app/base/speedtest"
 	"app/base/users"
 )
 
@@ -64,6 +65,8 @@ type API struct {
 	Proxies auth.Proxies
 	// KubeLimiter admits the requests of each user (limitRequests); nil admits every request.
 	KubeLimiter *kube.RateLimiter
+	// Speedtest runs the speed test of the nodes.
+	Speedtest *speedtest.Runner
 
 	// oidc signs users in through the identity provider of the settings.
 	oidc auth.OIDC
@@ -137,6 +140,7 @@ func (a *API) Register(m *Mux) Groups {
 	adm.Handle("POST /users", a.createUser)
 	adm.Handle("GET /users/{user}", a.getUser)
 	adm.Handle("PATCH /users/{user}", a.updateUser)
+	a.registerSpeedtest(m, adm)
 	return Groups{Public: m, Signed: o, Admin: adm}
 }
 
@@ -155,6 +159,16 @@ func (a *API) RegisterAccounts(m *Mux) {
 // with an API token, its ID ("token").
 func (a *API) Audit(r *http.Request, msg string, args ...any) {
 	a.AuditAs(PrincipalOf(r), msg, args...)
+}
+
+// Done ends a handler whose change has no result: err through Fail, or 204 No Content once Audit has logged msg.
+func (a *API) Done(w http.ResponseWriter, r *http.Request, err error, msg string, args ...any) {
+	if err != nil {
+		a.Fail(w, r, err)
+		return
+	}
+	a.Audit(r, msg, args...)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // AuditAs is Audit for a caller outside of a request handler (an open websocket).

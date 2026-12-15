@@ -347,6 +347,14 @@ export interface ApiSettingsView {
    */
   sessionHours?: number;
   /**
+   * SpeedtestServer is the internet server the speed test of the nodes measures against: an
+   * address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+   * Empty: https://speed.cloudflare.com.
+   * +optional
+   * +kubebuilder:validation:MaxLength=2000
+   */
+  speedtestServer?: string;
+  /**
    * StorageClasses are the storage classes servers may use for their volume.
    * +optional
    */
@@ -375,6 +383,10 @@ export interface ApiSetupRequest {
 
 export interface ApiSetupStatus {
   required: boolean;
+}
+
+export interface ApiStartSpeedtestRequest {
+  browser?: SpeedtestResult | null;
 }
 
 export interface ApiStartUpgradeRequest {
@@ -534,6 +546,14 @@ export interface ApiUpdateSettingsRequest {
    * +kubebuilder:validation:Maximum=720
    */
   sessionHours?: number;
+  /**
+   * SpeedtestServer is the internet server the speed test of the nodes measures against: an
+   * address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+   * Empty: https://speed.cloudflare.com.
+   * +optional
+   * +kubebuilder:validation:MaxLength=2000
+   */
+  speedtestServer?: string;
   /**
    * StorageClasses are the storage classes servers may use for their volume.
    * +optional
@@ -1355,6 +1375,51 @@ export interface SelfupgradeJob {
    */
   state: "running" | "succeeded" | "failed";
   version: string;
+}
+
+export interface SpeedtestCurrent {
+  mbps: number;
+  node: string;
+  step: "latency" | "down" | "up";
+  target: "cluster" | "internet";
+}
+
+export interface SpeedtestNodeResult {
+  cluster: SpeedtestOutcome;
+  internet: SpeedtestOutcome;
+  node: string;
+  /** Peer is the node it measured to (empty with a single node). */
+  peer?: string;
+}
+
+export interface SpeedtestOutcome {
+  error?: string;
+  result?: SpeedtestResult | null;
+}
+
+export interface SpeedtestResult {
+  /** @example 941.2 */
+  downloadMbps: number;
+  /** @example 0.1 */
+  jitterMs: number;
+  /** @example 0.4 */
+  latencyMs: number;
+  /** @example 612.8 */
+  uploadMbps: number;
+}
+
+export interface SpeedtestRun {
+  /** Browser is what the browser that started the run measured against the panel; empty: it measured nothing. */
+  browser?: SpeedtestResult | null;
+  /** Current is the link measured now; empty between links. */
+  current?: SpeedtestCurrent | null;
+  /** Error ends the run before every node measured. */
+  error?: string;
+  nodes: SpeedtestNodeResult[];
+  running: boolean;
+  /** Server is the internet server of the run (settings speedtestServer). */
+  server: string;
+  startedAt?: string | null;
 }
 
 export interface V1Alpha1ConfigFile {

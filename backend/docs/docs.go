@@ -3015,6 +3015,129 @@ const docTemplate = `{
                 }
             }
         },
+        "/speedtest": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The last speed test of the nodes; nodes without result are still to come while it runs.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Speed test"
+                ],
+                "summary": "Node speed test",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/speedtest.Run"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every ready node measures to the next node and to the internet server of the settings, one\nnode after the other, in short-lived pods of the panel image in the panel namespace. The run keeps\nthe result of the browser, if given; a panel outside the cluster keeps only that.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Speed test"
+                ],
+                "summary": "Start the node speed test",
+                "parameters": [
+                    {
+                        "description": "What the browser measured",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/api.StartSpeedtestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/speedtest.Run"
+                        }
+                    },
+                    "409": {
+                        "description": "A test runs",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/speedtest/__down": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Random bytes for the speed test of the browser, at most 8000000. Like the speed test API of\nCloudflare. Does not count against the request limit.",
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "Speed test"
+                ],
+                "summary": "Speed test download",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "How many bytes",
+                        "name": "bytes",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/speedtest/__up": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads and drops the body for the speed test of the browser. Like the speed test API of\nCloudflare. Does not count against the request limit.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "Speed test"
+                ],
+                "summary": "Speed test upload",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
         "/upgrade": {
             "get": {
                 "security": [
@@ -3867,6 +3990,10 @@ const docTemplate = `{
                     "description": "SessionHours is how long a sign-in lasts (hours). Empty: uses 12. It applies to every session, so\nshortening it also ends older sessions.\n+optional\n+kubebuilder:validation:Minimum=1\n+kubebuilder:validation:Maximum=720",
                     "type": "integer"
                 },
+                "speedtestServer": {
+                    "description": "SpeedtestServer is the internet server the speed test of the nodes measures against: an\naddress with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.\nEmpty: https://speed.cloudflare.com.\n+optional\n+kubebuilder:validation:MaxLength=2000",
+                    "type": "string"
+                },
                 "storageClasses": {
                     "description": "StorageClasses are the storage classes servers may use for their volume.\n+optional",
                     "type": "array",
@@ -3917,6 +4044,19 @@ const docTemplate = `{
             "properties": {
                 "required": {
                     "type": "boolean"
+                }
+            }
+        },
+        "api.StartSpeedtestRequest": {
+            "type": "object",
+            "properties": {
+                "browser": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/speedtest.Result"
+                        }
+                    ],
+                    "x-nullable": true
                 }
             }
         },
@@ -4076,6 +4216,10 @@ const docTemplate = `{
                 "sessionHours": {
                     "description": "SessionHours is how long a sign-in lasts (hours). Empty: uses 12. It applies to every session, so\nshortening it also ends older sessions.\n+optional\n+kubebuilder:validation:Minimum=1\n+kubebuilder:validation:Maximum=720",
                     "type": "integer"
+                },
+                "speedtestServer": {
+                    "description": "SpeedtestServer is the internet server the speed test of the nodes measures against: an\naddress with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.\nEmpty: https://speed.cloudflare.com.\n+optional\n+kubebuilder:validation:MaxLength=2000",
+                    "type": "string"
                 },
                 "storageClasses": {
                     "description": "StorageClasses are the storage classes servers may use for their volume.\n+optional",
@@ -6187,6 +6331,153 @@ const docTemplate = `{
                 },
                 "version": {
                     "type": "string"
+                }
+            }
+        },
+        "speedtest.Current": {
+            "type": "object",
+            "required": [
+                "mbps",
+                "node",
+                "step",
+                "target"
+            ],
+            "properties": {
+                "mbps": {
+                    "type": "number"
+                },
+                "node": {
+                    "type": "string"
+                },
+                "step": {
+                    "type": "string",
+                    "enum": [
+                        "latency",
+                        "down",
+                        "up"
+                    ]
+                },
+                "target": {
+                    "type": "string",
+                    "enum": [
+                        "cluster",
+                        "internet"
+                    ]
+                }
+            }
+        },
+        "speedtest.NodeResult": {
+            "type": "object",
+            "required": [
+                "cluster",
+                "internet",
+                "node"
+            ],
+            "properties": {
+                "cluster": {
+                    "$ref": "#/definitions/speedtest.Outcome"
+                },
+                "internet": {
+                    "$ref": "#/definitions/speedtest.Outcome"
+                },
+                "node": {
+                    "type": "string"
+                },
+                "peer": {
+                    "description": "Peer is the node it measured to (empty with a single node).",
+                    "type": "string"
+                }
+            }
+        },
+        "speedtest.Outcome": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "result": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/speedtest.Result"
+                        }
+                    ],
+                    "x-nullable": true
+                }
+            }
+        },
+        "speedtest.Result": {
+            "type": "object",
+            "required": [
+                "downloadMbps",
+                "jitterMs",
+                "latencyMs",
+                "uploadMbps"
+            ],
+            "properties": {
+                "downloadMbps": {
+                    "type": "number",
+                    "example": 941.2
+                },
+                "jitterMs": {
+                    "type": "number",
+                    "example": 0.1
+                },
+                "latencyMs": {
+                    "type": "number",
+                    "example": 0.4
+                },
+                "uploadMbps": {
+                    "type": "number",
+                    "example": 612.8
+                }
+            }
+        },
+        "speedtest.Run": {
+            "type": "object",
+            "required": [
+                "nodes",
+                "running",
+                "server"
+            ],
+            "properties": {
+                "browser": {
+                    "description": "Browser is what the browser that started the run measured against the panel; empty: it measured nothing.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/speedtest.Result"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "current": {
+                    "description": "Current is the link measured now; empty between links.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/speedtest.Current"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "error": {
+                    "description": "Error ends the run before every node measured.",
+                    "type": "string"
+                },
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/speedtest.NodeResult"
+                    }
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "server": {
+                    "description": "Server is the internet server of the run (settings speedtestServer).",
+                    "type": "string"
+                },
+                "startedAt": {
+                    "type": "string",
+                    "x-nullable": true
                 }
             }
         },

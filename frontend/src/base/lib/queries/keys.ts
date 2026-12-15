@@ -20,4 +20,5 @@ export const baseKeys = {
   settings: ["settings"] as const,
   upgrade: ["upgrade"] as const,
   versions: ["versions"] as const,
+  speedtest: ["speedtest"] as const,
 }

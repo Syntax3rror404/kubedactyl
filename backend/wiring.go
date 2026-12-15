@@ -26,6 +26,7 @@ import (
 	"app/base/kube"
 	"app/base/selfupgrade"
 	"app/base/settings"
+	"app/base/speedtest"
 	"app/base/users"
 	"app/config/crd"
 	"app/internal/appsettings"
@@ -124,6 +125,7 @@ func newPanel(
 		Version:        appVersion,
 		UpgradeChecker: updates,
 		Upgrader:       upgrader,
+		Speedtest:      speedtest.New(kc, cfg.Namespace, log.With("component", "speedtest")),
 	}
 	handlers := &httpapi.API{
 		API:            base,

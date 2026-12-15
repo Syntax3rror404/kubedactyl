@@ -8,6 +8,7 @@ import { BrandingCard } from "@/base/features/settings/branding-card"
 import { LegalCard } from "@/base/features/settings/legal-card"
 import { SecurityCard } from "@/base/features/settings/security-card"
 import { SsoCard } from "@/base/features/settings/sso-card"
+import { SpeedtestServerCard } from "@/base/features/speedtest/speedtest-server-card"
 import { UpgradeCard } from "@/base/features/settings/upgrade-card"
 import { VersionsCard } from "@/base/features/settings/versions-card"
 import { settingsDraft, type SettingsDraft } from "@/base/features/settings/settings-draft"
@@ -23,8 +24,9 @@ import { Spinner } from "@/components/ui/spinner"
 const header = { title: "Settings" }
 
 /**
- * /settings (admins): branding, legal texts, security (session and token lifetimes, API docs), single sign-on, panel
- * updates and software versions, with the app's settings and cards (app/settings.ts) in between.
+ * /settings (admins): branding, legal texts, security (session and token lifetimes, API docs), single sign-on, the
+ * speed test server, panel updates and software versions, with the app's settings and cards (app/settings.ts) in
+ * between.
  */
 export function PanelSettingsPage() {
   const settings = useSettings()
@@ -92,6 +94,7 @@ function SettingsForm({ stored }: { stored: PanelSettings }) {
         {settingsCards.bottom.map((Card, i) => (
           <Card key={i} {...cards} />
         ))}
+        <SpeedtestServerCard {...cards} />
       </div>
       <UpgradeCard />
       <VersionsCard />

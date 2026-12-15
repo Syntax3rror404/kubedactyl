@@ -219,6 +219,13 @@ spec:
                 maximum: 720
                 minimum: 1
                 type: integer
+              speedtestServer:
+                description: |-
+                  SpeedtestServer is the internet server the speed test of the nodes measures against: an
+                  address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+                  Empty: https://speed.cloudflare.com.
+                maxLength: 2000
+                type: string
               storageClasses:
                 description: StorageClasses are the storage classes servers may use
                   for their volume.

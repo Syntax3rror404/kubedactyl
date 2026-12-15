@@ -11,4 +11,5 @@
 export { failed, type MutationCallbacks } from "@/base/lib/queries/mutation"
 export * from "@/base/lib/queries/auth"
 export * from "@/base/lib/queries/settings"
+export * from "@/base/lib/queries/speedtest"
 export * from "@/base/lib/queries/users"

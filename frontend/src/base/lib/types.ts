@@ -1,5 +1,6 @@
-// Shapes of the base API (backend/base/api): sign-in, setup, the own account, users, invites, the panel settings and
-// upgrades. Generated into the app's lib/api.gen.ts with the app's parts flattened in (backend/app/views.go).
+// Shapes of the base API (backend/base/api): sign-in, setup, the own account, users, invites, the panel settings,
+// upgrades and the speed test. Generated into the app's lib/api.gen.ts with the app's parts flattened in
+// (backend/app/views.go).
 
 export type {
   ApiAcceptInviteRequest as AcceptInviteRequest,
@@ -26,5 +27,10 @@ export type {
   HttpserverInfoResponse as PanelInfo,
   KubeRate as Rate,
   SelfupgradeJob as UpgradeJob,
+  SpeedtestCurrent,
+  SpeedtestNodeResult,
+  SpeedtestOutcome,
+  SpeedtestResult,
+  SpeedtestRun,
   V1Alpha1UserRole as Role,
 } from "@/lib/api.gen"

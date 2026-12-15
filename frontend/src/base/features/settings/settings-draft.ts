@@ -3,9 +3,9 @@ import type { appSettingsDraft } from "@/app/settings"
 import type { PanelSettings, UpdateSettingsRequest } from "@/base/lib/types"
 
 /**
- * Form values of the base's settings (branding, legal texts, security, single sign-on): the stored settings with
- * every default filled in once, so typing a value and erasing it again leaves the form unchanged; the app adds its
- * own (appSettingsDraft in app/settings.ts). `oidcClientSecret`: undefined keeps the stored secret, "" removes it.
+ * Form values of the base's settings (branding, legal texts, security, single sign-on, speed test): the stored
+ * settings with every default filled in once, so typing a value and erasing it again leaves the form unchanged; the
+ * app adds its own (appSettingsDraft in app/settings.ts). `oidcClientSecret`: undefined keeps the stored secret, "" removes it.
  */
 export function settingsDraft(s: PanelSettings) {
   const o = s.oidc ?? {}
@@ -19,6 +19,7 @@ export function settingsDraft(s: PanelSettings) {
     sessionHours: s.sessionHours ?? 12,
     apiTokenMaxDays: s.apiTokenMaxDays ?? 90,
     disableApiDocs: s.disableApiDocs ?? false,
+    speedtestServer: s.speedtestServer ?? "",
     oidc: {
       enabled: o.enabled ?? false,
       name: o.name ?? "",

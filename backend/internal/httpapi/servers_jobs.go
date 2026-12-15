@@ -43,10 +43,6 @@ func (a *API) cancelJob(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := a.Files.Cancel(r.Context(), files.RefOf(gs), r.PathValue("job")); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "job cancelled", "server", gs.Name, "job", r.PathValue("job"))
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Files.Cancel(r.Context(), files.RefOf(gs), r.PathValue("job"))
+	a.Done(w, r, err, "job cancelled", "server", gs.Name, "job", r.PathValue("job"))
 }

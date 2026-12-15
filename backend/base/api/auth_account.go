@@ -210,12 +210,8 @@ func (a *API) deleteToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.Spec.Tokens = kept
-	if err := a.Client.Patch(r.Context(), user, patch); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "API token revoked", "id", r.PathValue("id"))
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Client.Patch(r.Context(), user, patch)
+	a.Done(w, r, err, "API token revoked", "id", r.PathValue("id"))
 }
 
 // currentUser reads the caller's user uncached: the token list is replaced as a whole, so a

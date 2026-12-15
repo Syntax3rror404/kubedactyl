@@ -176,12 +176,8 @@ func (a *API) renewInvite(w http.ResponseWriter, r *http.Request) {
 //	@Failure	404	{object}	ErrorResponse
 //	@Router		/invites/{invite} [delete]
 func (a *API) deleteInvite(w http.ResponseWriter, r *http.Request) {
-	if err := a.Users.DeleteInvite(r.Context(), r.PathValue("invite"), PrincipalOf(r).User); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "invite revoked", "invite", r.PathValue("invite"))
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Users.DeleteInvite(r.Context(), r.PathValue("invite"), PrincipalOf(r).User)
+	a.Done(w, r, err, "invite revoked", "invite", r.PathValue("invite"))
 }
 
 // useInviteLink runs use, which looks up an invite link. Invalid links count against the client like failed

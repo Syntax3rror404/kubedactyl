@@ -126,10 +126,6 @@ func (a *API) deleteServer(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := a.Client.Delete(r.Context(), gs); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "server deleted", "server", gs.Name)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Client.Delete(r.Context(), gs)
+	a.Done(w, r, err, "server deleted", "server", gs.Name)
 }

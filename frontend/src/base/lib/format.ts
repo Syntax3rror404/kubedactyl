@@ -1,5 +1,5 @@
-// Formatting helpers every app uses: sizes, CPU, durations, relative times, counts, names, roles and the titles of
-// the legal texts.
+// Formatting helpers every app uses: sizes, CPU, rates, durations, relative times, counts, names, roles and the
+// titles of the legal texts.
 
 import { roles } from "@/app/config"
 import type { LegalTexts, Role, UserView } from "@/base/lib/types"
@@ -89,6 +89,16 @@ export function formatCores(millis: number | null | undefined): string {
   if (millis == null) return "-"
   const cores = millis / 1000
   return `${cores >= 10 || Number.isInteger(cores) ? cores.toFixed(0) : cores.toFixed(1)} ${cores === 1 ? "core" : "cores"}`
+}
+
+/** A network rate in Mbit/s, from 1000 on in Gbit/s ("941 Mbit/s", "9.4 Gbit/s"). */
+export function formatMbps(mbps: number): string {
+  return mbps >= 1000 ? `${(mbps / 1000).toFixed(1)} Gbit/s` : `${mbps.toFixed(mbps < 10 ? 1 : 0)} Mbit/s`
+}
+
+/** Milliseconds with the digits that still matter ("0.21 ms", "3.2 ms", "53 ms"). */
+export function formatMs(ms: number): string {
+  return `${ms < 1 ? ms.toFixed(2) : ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`
 }
 
 /** value as percent of max; "-" while either is unknown. */

@@ -474,6 +474,14 @@ definitions:
           +kubebuilder:validation:Minimum=1
           +kubebuilder:validation:Maximum=720
         type: integer
+      speedtestServer:
+        description: |-
+          SpeedtestServer is the internet server the speed test of the nodes measures against: an
+          address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+          Empty: https://speed.cloudflare.com.
+          +optional
+          +kubebuilder:validation:MaxLength=2000
+        type: string
       storageClasses:
         description: |-
           StorageClasses are the storage classes servers may use for their volume.
@@ -520,6 +528,13 @@ definitions:
         type: boolean
     required:
     - required
+    type: object
+  api.StartSpeedtestRequest:
+    properties:
+      browser:
+        allOf:
+        - $ref: '#/definitions/speedtest.Result'
+        x-nullable: true
     type: object
   api.StartUpgradeRequest:
     properties:
@@ -707,6 +722,14 @@ definitions:
           +kubebuilder:validation:Minimum=1
           +kubebuilder:validation:Maximum=720
         type: integer
+      speedtestServer:
+        description: |-
+          SpeedtestServer is the internet server the speed test of the nodes measures against: an
+          address with the speed test API of Cloudflare (GET /__down?bytes=N, POST /__up) below it.
+          Empty: https://speed.cloudflare.com.
+          +optional
+          +kubebuilder:validation:MaxLength=2000
+        type: string
       storageClasses:
         description: |-
           StorageClasses are the storage classes servers may use for their volume.
@@ -2272,6 +2295,107 @@ definitions:
     - startedAt
     - state
     - version
+    type: object
+  speedtest.Current:
+    properties:
+      mbps:
+        type: number
+      node:
+        type: string
+      step:
+        enum:
+        - latency
+        - down
+        - up
+        type: string
+      target:
+        enum:
+        - cluster
+        - internet
+        type: string
+    required:
+    - mbps
+    - node
+    - step
+    - target
+    type: object
+  speedtest.NodeResult:
+    properties:
+      cluster:
+        $ref: '#/definitions/speedtest.Outcome'
+      internet:
+        $ref: '#/definitions/speedtest.Outcome'
+      node:
+        type: string
+      peer:
+        description: Peer is the node it measured to (empty with a single node).
+        type: string
+    required:
+    - cluster
+    - internet
+    - node
+    type: object
+  speedtest.Outcome:
+    properties:
+      error:
+        type: string
+      result:
+        allOf:
+        - $ref: '#/definitions/speedtest.Result'
+        x-nullable: true
+    type: object
+  speedtest.Result:
+    properties:
+      downloadMbps:
+        example: 941.2
+        type: number
+      jitterMs:
+        example: 0.1
+        type: number
+      latencyMs:
+        example: 0.4
+        type: number
+      uploadMbps:
+        example: 612.8
+        type: number
+    required:
+    - downloadMbps
+    - jitterMs
+    - latencyMs
+    - uploadMbps
+    type: object
+  speedtest.Run:
+    properties:
+      browser:
+        allOf:
+        - $ref: '#/definitions/speedtest.Result'
+        description: 'Browser is what the browser that started the run measured against
+          the panel; empty: it measured nothing.'
+        x-nullable: true
+      current:
+        allOf:
+        - $ref: '#/definitions/speedtest.Current'
+        description: Current is the link measured now; empty between links.
+        x-nullable: true
+      error:
+        description: Error ends the run before every node measured.
+        type: string
+      nodes:
+        items:
+          $ref: '#/definitions/speedtest.NodeResult'
+        type: array
+      running:
+        type: boolean
+      server:
+        description: Server is the internet server of the run (settings speedtestServer).
+        type: string
+      startedAt:
+        type: string
+        x-nullable: true
+    required:
+    - nodes
+    - running
+    - server
     type: object
   v1.FieldsV1:
     type: object
@@ -5377,6 +5501,89 @@ paths:
       summary: Create the first administrator
       tags:
       - Auth
+  /speedtest:
+    get:
+      description: The last speed test of the nodes; nodes without result are still
+        to come while it runs.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/speedtest.Run'
+      security:
+      - BearerAuth: []
+      summary: Node speed test
+      tags:
+      - Speed test
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Every ready node measures to the next node and to the internet server of the settings, one
+        node after the other, in short-lived pods of the panel image in the panel namespace. The run keeps
+        the result of the browser, if given; a panel outside the cluster keeps only that.
+      parameters:
+      - description: What the browser measured
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/api.StartSpeedtestRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/speedtest.Run'
+        "409":
+          description: A test runs
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start the node speed test
+      tags:
+      - Speed test
+  /speedtest/__down:
+    get:
+      description: |-
+        Random bytes for the speed test of the browser, at most 8000000. Like the speed test API of
+        Cloudflare. Does not count against the request limit.
+      parameters:
+      - description: How many bytes
+        in: query
+        name: bytes
+        required: true
+        type: integer
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+      security:
+      - BearerAuth: []
+      summary: Speed test download
+      tags:
+      - Speed test
+  /speedtest/__up:
+    post:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Reads and drops the body for the speed test of the browser. Like the speed test API of
+        Cloudflare. Does not count against the request limit.
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Speed test upload
+      tags:
+      - Speed test
   /upgrade:
     get:
       description: |-
