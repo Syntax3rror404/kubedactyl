@@ -76,14 +76,6 @@ export type ScheduleEvent = NonNullable<V1Alpha1Schedule["event"]>
 /** Background job of a server: backup, restore, download from a URL, compression or extraction. */
 export type ServerJob = FilesJob
 
-// File manager.
-
-export type {
-  FilesEntry as FileEntry,
-  HttpapiFileList as DirectoryListing,
-  HttpapiFilesSession as FilesSession,
-} from "@/lib/api.gen"
-
 // Cluster page and health checks.
 
 export type {

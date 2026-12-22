@@ -333,6 +333,11 @@ export interface ApiSettingsView {
    */
   privacyPolicy?: string;
   /**
+   * SecretsSet names the app's secrets that are stored (administrators only).
+   * @example ["smtpPassword"]
+   */
+  secretsSet?: string[];
+  /**
    * ServerNotice is shown to users every time they open one of their servers (plain text).
    * +optional
    * +kubebuilder:validation:MaxLength=2000
@@ -532,6 +537,8 @@ export interface ApiUpdateSettingsRequest {
    * +kubebuilder:validation:MaxLength=20000
    */
   privacyPolicy?: string;
+  /** Secrets replaces the app's secrets named here (empty removes one); those left out keep theirs. */
+  secrets?: Record<string, string>;
   /**
    * ServerNotice is shown to users every time they open one of their servers (plain text).
    * +optional

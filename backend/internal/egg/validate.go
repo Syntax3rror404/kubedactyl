@@ -48,7 +48,7 @@ var fieldNames = map[string]string{
 // humanize turns "variables.0.envVariable" into "Variable 1, environment variable".
 func humanize(path string) string {
 	var parts []string
-	for _, seg := range strings.Split(path, ".") {
+	for seg := range strings.SplitSeq(path, ".") {
 		if n, err := strconv.Atoi(seg); err == nil && len(parts) > 0 {
 			parts[len(parts)-1] += " " + strconv.Itoa(n+1)
 			continue

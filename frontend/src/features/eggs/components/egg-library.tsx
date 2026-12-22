@@ -2,7 +2,7 @@ import { FolderGit2Icon, LibraryIcon, RefreshCwIcon, TriangleAlertIcon } from "l
 import { Link } from "react-router"
 
 import { Callout } from "@/base/components/callout"
-import { EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
+import { CardGrid, EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
 import { formatRelativeTime } from "@/base/lib/format"
 import { failed } from "@/base/lib/queries"
 import { EggCountBadge } from "@/components/common/egg-count-badge"
@@ -14,7 +14,6 @@ import { folderOf, installedAs, libraryEggPath, repositoryName } from "@/feature
 import { matches } from "@/lib/format"
 import { useEggs, useLibrary, useRefreshLibrary } from "@/lib/queries"
 import type { Egg, LibraryEgg, LibraryRepository } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 /** The "Library" tab of the eggs page: the eggs of the git repositories in the settings. */
 export function EggLibrary({ search }: { search: string }) {
@@ -27,7 +26,7 @@ export function EggLibrary({ search }: { search: string }) {
       skeleton={<SkeletonGrid />}
       empty={
         <EmptyState icon={<LibraryIcon />} title="No repositories" description="Add egg libraries to list here.">
-          <Link to="/settings" className={cn(buttonVariants({ variant: "outline" }))}>
+          <Link to="/settings?tab=servers" className={buttonVariants({ variant: "outline" })}>
             Open settings
           </Link>
         </EmptyState>
@@ -82,11 +81,11 @@ function RepositorySection({
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">No egg matches the search.</p>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <CardGrid>
           {shown.map((e) => (
             <LibraryEggCard key={e.path} egg={e} installed={!!installedAs(installed, e)} />
           ))}
-        </div>
+        </CardGrid>
       )}
     </section>
   )

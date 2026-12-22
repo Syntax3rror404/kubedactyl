@@ -3,13 +3,12 @@ package httpserver
 import (
 	"bytes"
 	"compress/gzip"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io/fs"
 	"mime"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"app/base/api"
@@ -48,10 +47,8 @@ func newStaticFiles(frontend fs.FS) (*staticFiles, error) {
 		if name == "index.html" {
 			s.index = data
 		}
-		sum := sha256.Sum256(data)
-		// Weak: the same file sent compressed or not.
-		s.etags[name] = `W/"` + hex.EncodeToString(sum[:16]) + `"`
-		if !compressibleFile(name) {
+		s.etags[name] = api.ETag(data)
+		if !slices.Contains(compressible, path.Ext(name)) {
 			return nil
 		}
 		var buf bytes.Buffer
@@ -68,15 +65,6 @@ func newStaticFiles(frontend fs.FS) (*staticFiles, error) {
 		return nil
 	})
 	return s, err
-}
-
-func compressibleFile(name string) bool {
-	for _, ext := range compressible {
-		if strings.HasSuffix(name, ext) {
-			return true
-		}
-	}
-	return false
 }
 
 // contentType is the type of a file by its extension, else by its content (e.g. Markdown).
@@ -122,9 +110,7 @@ func (s *staticFiles) serve(w http.ResponseWriter, r *http.Request) {
 	if compressed {
 		w.Header().Set("Vary", "Accept-Encoding")
 	}
-	w.Header().Set("ETag", s.etags[name])
-	if match := r.Header.Get("If-None-Match"); match != "" && strings.Contains(match, s.etags[name]) {
-		w.WriteHeader(http.StatusNotModified)
+	if api.NotModified(w, r, s.etags[name]) {
 		return
 	}
 	if compressed && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {

@@ -3,6 +3,7 @@ import { motion, useSpring, useTransform } from "motion/react"
 import { useEffect, useId } from "react"
 
 import { BRAND_FROM, BRAND_TO } from "@/app/config"
+import { brandGradient } from "@/base/lib/brand"
 import { formatMbps } from "@/base/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -78,7 +79,7 @@ function Station({ icon: Icon, name, active }: { icon: typeof ServerIcon; name: 
         "inline-flex min-w-0 items-center gap-2 rounded-full border px-3 py-1.5 font-medium",
         active ? "border-transparent text-white" : "text-muted-foreground",
       )}
-      style={active ? { backgroundImage: `linear-gradient(to right, ${BRAND_FROM}, ${BRAND_TO})` } : undefined}
+      style={active ? brandGradient() : undefined}
     >
       <Icon className="size-4 shrink-0" />
       <span className="truncate">{name}</span>

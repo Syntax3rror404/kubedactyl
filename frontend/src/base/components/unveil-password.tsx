@@ -1,8 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useState } from "react"
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps } from "react"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 
 const CHARSET = "!§$%&/(){}[]=?*+#<>@0123456789ABCDEFZ7xyz"
@@ -74,51 +73,5 @@ export function UnveilPassword({ value, readOnly, ...props }: Omit<ComponentProp
         </InputGroupButton>
       </InputGroupAddon>
     </InputGroup>
-  )
-}
-
-/**
- * A labelled password field: the error (marks the field invalid) or else the hint below it. `invalid` marks it
- * without a message, e.g. while the typed password is too short.
- *
- * Usage:
- *   <PasswordField id="pw-new" label="New password" value={v} onChange={setV} autoComplete="new-password"
- *     error={errors.new} hint="At least 8 characters." />
- */
-export function PasswordField({
-  id,
-  label,
-  value,
-  onChange,
-  autoComplete,
-  autoFocus,
-  error,
-  invalid,
-  hint,
-}: {
-  id: string
-  label: ReactNode
-  value: string
-  onChange: (value: string) => void
-  autoComplete: "current-password" | "new-password"
-  autoFocus?: boolean
-  error?: string
-  invalid?: boolean
-  hint?: ReactNode
-}) {
-  const bad = invalid || !!error
-  return (
-    <Field data-invalid={bad}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <UnveilPassword
-        id={id}
-        autoComplete={autoComplete}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={bad}
-      />
-      {error ? <FieldError>{error}</FieldError> : hint && <FieldDescription>{hint}</FieldDescription>}
-    </Field>
   )
 }

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react"
 
-import type { useConsole } from "@/features/servers/hooks/use-console"
-
-export type Subscribe = ReturnType<typeof useConsole>["subscribe"]
+import type { FeatureProps } from "@/features/servers/egg-features/feature-prompt"
 
 // Lines the user closed during this visit, as "<server> <line>" (oldest dropped first). Kept outside the
 // component, so a replayed history (reconnect, another tab and back) does not open them again.
@@ -15,7 +13,12 @@ const MAX_DISMISSED = 100
  * replayed history) clears the match, so only the output of the latest run counts. The one hide rule of all egg
  * feature dialogs: `open` is false while the server runs and for a line the user closed during this visit.
  */
-export function useConsoleMatch(server: string, subscribe: Subscribe, patterns: (string | RegExp)[], running: boolean) {
+export function useConsoleMatch(
+  server: string,
+  subscribe: FeatureProps["subscribe"],
+  patterns: (string | RegExp)[],
+  running: boolean,
+) {
   const [line, setLine] = useState<string | null>(null)
   useEffect(
     () =>

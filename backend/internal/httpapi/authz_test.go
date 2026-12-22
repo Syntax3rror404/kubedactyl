@@ -132,10 +132,12 @@ func newHarness(t *testing.T) *harness {
 		Eggs:        &eggstore.Store{Client: c, Reader: c, Namespace: sysNS},
 		Diagnostics: &diagnostics.Diagnoser{Resolver: noDNS{}, PublicResolver: noDNS{}},
 		Files:       &files.Service{Activity: files.NewActivity(), Reader: c, Trigger: func(string, string) {}},
-		Ops:         &serverctl.Ops{Client: c, Namespace: sysNS, Hub: console.NewHub(nil, testutil.Logger())},
-		Schedules:   &schedule.Runner{Client: c, Reader: c, Location: time.UTC},
-		Hub:         console.NewHub(nil, testutil.Logger()),
-		Trigger:     func(string, string) {},
+		Ops: &serverctl.Ops{
+			Client: c, Namespace: sysNS, Hub: console.NewHub(nil, testutil.Logger()),
+			Trigger: func(string, string) {},
+		},
+		Schedules: &schedule.Runner{Client: c, Reader: c, Location: time.UTC},
+		Hub:       console.NewHub(nil, testutil.Logger()),
 	}
 	cfg := httpserver.Config{API: handlers, Settings: handlers.Settings, Log: testutil.Logger()}
 	r, err := httpserver.NewRouter(cfg)
@@ -752,7 +754,7 @@ func TestTokenLifetimes(t *testing.T) {
 
 func TestLoginThrottling(t *testing.T) {
 	h := newHarness(t)
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		h.do("POST", "/api/auth/login", "", map[string]string{"username": "bob", "password": "wrong-password"})
 	}
 	code, body := h.do("POST", "/api/auth/login", "", map[string]string{"username": "bob", "password": "bob-password"})
@@ -1091,24 +1093,30 @@ func TestDenylistFromPanelNamespace(t *testing.T) {
 	}
 	gs := &v1alpha1.GameServer{}
 	_ = h.client.Get(t.Context(), client.ObjectKey{Namespace: tenancy.Namespace("alice"), Name: "alice-srv"}, gs)
-	req := httptest.NewRequest("GET", "/", nil)
 	eggs := &API{
 		API:  &api.API{Log: testutil.Logger()},
 		Eggs: &eggstore.Store{Client: h.client, Reader: h.client, Namespace: sysNS},
 	}
-	if got, ok := eggs.denylist(httptest.NewRecorder(), req, gs); !ok || len(got) != 1 || got[0] != "server.jar" {
-		t.Errorf("denylist = %v, %v", got, ok)
+	// denylist returns what forFiles passes on for the server, and the status of the answer.
+	denylist := func(gs *v1alpha1.GameServer) (got []string, status int) {
+		rec := httptest.NewRecorder()
+		eggs.forFiles(func(_ http.ResponseWriter, _ *http.Request, _ files.Ref, deny []string) {
+			got = deny
+		})(rec, withServer(httptest.NewRequest("GET", "/", nil), gs))
+		return got, rec.Code
+	}
+	if got, status := denylist(gs); status != 200 || len(got) != 1 || got[0] != "server.jar" {
+		t.Errorf("denylist = %v, status %d", got, status)
 	}
 	// A server whose egg is gone has no denylist; any other failure answers the request.
 	gone := gs.DeepCopy()
 	gone.Spec.EggRef = "gone"
-	if got, ok := eggs.denylist(httptest.NewRecorder(), req, gone); !ok || got != nil {
-		t.Errorf("denylist of a deleted egg = %v, %v", got, ok)
+	if got, status := denylist(gone); status != 200 || got != nil {
+		t.Errorf("denylist of a deleted egg = %v, status %d", got, status)
 	}
 	eggs.Eggs = &eggstore.Store{Client: failingClient{h.client}, Reader: failingClient{h.client}, Namespace: sysNS}
-	rec := httptest.NewRecorder()
-	if _, ok := eggs.denylist(rec, req, gs); ok || rec.Code != 500 {
-		t.Errorf("a failed egg read must fail the request: ok=%v code=%d", ok, rec.Code)
+	if _, status := denylist(gs); status != 500 {
+		t.Errorf("a failed egg read must fail the request: status %d", status)
 	}
 }
 

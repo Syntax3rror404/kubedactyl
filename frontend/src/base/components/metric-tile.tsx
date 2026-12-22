@@ -1,6 +1,11 @@
-import { BRAND_FROM, BRAND_TO } from "@/app/config"
+import { brandGradient } from "@/base/lib/brand"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+
+/** The row of tiles on top of a page: four side by side, two on a phone. */
+export function MetricTiles({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{children}</div>
+}
 
 /** Big number with a label for the header rows of overview pages; accent paints it in the brand gradient. */
 export function MetricTile({
@@ -34,7 +39,7 @@ export function MetricTile({
               "text-2xl font-semibold whitespace-nowrap sm:text-3xl",
               accent && "bg-clip-text text-transparent",
             )}
-            style={accent ? { backgroundImage: `linear-gradient(to right, ${BRAND_FROM}, ${BRAND_TO})` } : undefined}
+            style={accent ? brandGradient() : undefined}
           >
             {value}
           </span>

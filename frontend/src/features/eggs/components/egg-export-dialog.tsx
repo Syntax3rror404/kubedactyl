@@ -18,7 +18,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { urls } from "@/lib/api"
 import { useEggExport } from "@/lib/queries"
 import type { EggExportFormat } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 const formats: { id: EggExportFormat; label: string; hint: string }[] = [
   { id: "yaml", label: "YAML", hint: "Pelican format (PLCN_v3). Import into Pelican or Kubedactyl." },
@@ -60,7 +59,7 @@ export function EggExportDialog({ name }: { name: string }) {
         </QueryState>
         <div className="flex justify-end gap-2">
           {text.data && <CopyButton value={text.data} />}
-          <a href={urls.eggExport(name, format)} download className={cn(buttonVariants())}>
+          <a href={urls.eggExport(name, format)} download className={buttonVariants()}>
             <DownloadIcon />
             Download
           </a>

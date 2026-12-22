@@ -1,5 +1,5 @@
 // Shapes of the base API (backend/base/api): sign-in, setup, the own account, users, invites, the panel settings,
-// upgrades and the speedtest. Generated into the app's lib/api.gen.ts with the app's parts flattened in
+// upgrades, the speedtest and the file manager. Generated into the app's lib/api.gen.ts with the app's parts flattened in
 // (backend/app/views.go).
 
 export type {
@@ -24,6 +24,9 @@ export type {
   ApiUpgradeStatus as UpgradeStatus,
   ApiUserView as UserView,
   ApiVersions as Versions,
+  FilesEntry as FileEntry,
+  HttpapiFileList as DirectoryListing,
+  HttpapiFilesSession as FilesSession,
   HttpserverInfoResponse as PanelInfo,
   KubeRate as Rate,
   SelfupgradeJob as UpgradeJob,

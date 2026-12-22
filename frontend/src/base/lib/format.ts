@@ -65,6 +65,11 @@ export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`
 }
 
+/** Text with a capital first letter: backend errors and state names start lowercase. */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 type Named = Pick<UserView, "username" | "displayName">
 
 /** The display name of a user, else the username. */

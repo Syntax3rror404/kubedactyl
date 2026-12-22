@@ -6,12 +6,12 @@ import (
 	"errors"
 	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 
 	authzv1 "k8s.io/api/authorization/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"app/base/guard"
 	"app/base/settings"
 	"app/internal/appsettings"
 	"app/internal/tenancy"
@@ -43,7 +43,7 @@ func (s *Service) checkPermissions(ctx context.Context) ([]Permission, error) {
 		unsure.Store(true)
 	}
 	out := make([]Permission, len(checks))
-	var wg sync.WaitGroup
+	var wg guard.Group
 	for i, c := range checks {
 		ns := cmp.Or(c.namespace, map[string]string{"panel": s.Namespace, "tenant": tenantNS}[c.scope])
 		resource := c.resource

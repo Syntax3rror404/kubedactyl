@@ -17,6 +17,7 @@ import { Callout } from "@/base/components/callout"
 import { CopyButton } from "@/base/components/copy-button"
 import { QueryState } from "@/base/components/query-state"
 import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
+import { FilesPodLight } from "@/base/features/files/components/files-pod-light"
 import { useAuth } from "@/base/hooks/use-auth"
 import { PageHeader } from "@/base/layout/page-header"
 import { useSettings } from "@/base/lib/queries"
@@ -25,7 +26,6 @@ import { RemovingBadge, StatusBadge, SuspendedBadge } from "@/components/common/
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsTrigger } from "@/components/ui/tabs"
-import { FilesPodLight } from "@/features/servers/components/files-pod-light"
 import {
   MigrationNotice,
   RemovingNotice,
@@ -35,6 +35,7 @@ import {
 import { PowerControls } from "@/features/servers/components/power-controls"
 import { RestartBanner } from "@/features/servers/components/restart-banner"
 import { ServerNoticeDialog } from "@/features/servers/components/server-notice-dialog"
+import { serverFiles } from "@/lib/api"
 import {
   isMigrating,
   isRemoving,
@@ -47,7 +48,6 @@ import {
 } from "@/lib/format"
 import { useEgg, useServer } from "@/lib/queries"
 import type { Egg, GameServer } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 export interface ServerContext {
   server: GameServer
@@ -146,7 +146,7 @@ function ServerFrame({ gs }: { gs: GameServer }) {
           (removing || !locked) && (
             <div className="flex items-center gap-1.5">
               {invite && (
-                <Link to={`/account?invite=${name}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+                <Link to={`/account?invite=${name}`} className={buttonVariants({ size: "sm", variant: "outline" })}>
                   <TicketIcon />
                   Invite
                 </Link>
@@ -197,7 +197,7 @@ function ServerFrame({ gs }: { gs: GameServer }) {
                 >
                   <t.icon />
                   {t.label}
-                  {t.to === "files" && <FilesPodLight server={name} />}
+                  {t.to === "files" && <FilesPodLight path={serverFiles(name)} />}
                 </TabsTrigger>
               ))}
             </ScrollableTabsList>

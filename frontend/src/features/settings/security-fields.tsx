@@ -1,4 +1,4 @@
-import { NumberField, SwitchField } from "@/base/features/settings/settings-card"
+import { NumberField, SwitchField } from "@/base/components/fields"
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { FieldLegend, FieldSet } from "@/components/ui/field"
 

@@ -56,14 +56,14 @@ func phpRegex(p string) (*regexp.Regexp, error) {
 	if !ok {
 		return nil, fmt.Errorf("invalid regex %q", p)
 	}
-	prefix := ""
+	var prefix strings.Builder
 	for _, f := range flags {
 		if strings.ContainsRune("ims", f) {
-			prefix += string(f)
+			prefix.WriteString(string(f))
 		}
 	}
-	if prefix != "" {
-		body = "(?" + prefix + ")" + body
+	if prefix.Len() > 0 {
+		body = "(?" + prefix.String() + ")" + body
 	}
 	return regexp.Compile(body)
 }

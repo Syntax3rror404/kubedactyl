@@ -8,12 +8,10 @@ import type {
   ClusterIdentity,
   ClusterInfo,
   CreateServerRequest,
-  DirectoryListing,
   Egg,
   EggExportFormat,
   EggList,
   EggSpec,
-  FilesSession,
   GameServer,
   GameServerList,
   JobList,
@@ -35,6 +33,9 @@ import type {
 
 const srv = (name: string) => at("/servers", name)
 const egg = (name: string) => at("/eggs", name)
+
+/** API path of a server's files (the file manager of the base). */
+export const serverFiles = (server: string) => `${srv(server)}/files`
 
 /** All API calls: the base ones and this app's, grouped by area. Errors become ApiError (status + per-field messages). */
 export const api = {
@@ -107,32 +108,10 @@ export const api = {
     run: (server: string, schedule: string) => request<void>("POST", `${at(`${srv(server)}/schedules`, schedule)}/run`),
   },
   files: {
-    /** State of the file container (does not start it). */
-    getSession: (server: string) => request<FilesSession>("GET", `${srv(server)}/files/session`),
-    /** Starts the file container if needed. */
-    openSession: (server: string) => request<FilesSession>("POST", `${srv(server)}/files/session`),
+    ...baseApi.files,
+    /** Starts a job that downloads a file from a URL into directory. */
     pull: (server: string, url: string, directory: string, filename?: string) =>
-      request<ServerJob>("POST", `${srv(server)}/files/pull`, { url, directory, filename: filename || undefined }),
-    list: (server: string, directory: string) =>
-      request<DirectoryListing>("GET", `${srv(server)}/files/list?${q({ directory })}`),
-    read: (server: string, file: string) => request<string>("GET", `${srv(server)}/files/contents?${q({ file })}`),
-    write: (server: string, file: string, content: string) =>
-      request<void>("POST", `${srv(server)}/files/write?${q({ file })}`, content),
-    createFolder: (server: string, root: string, folder: string) =>
-      request<void>("POST", `${srv(server)}/files/create-folder`, { root, name: folder }),
-    delete: (server: string, root: string, files: string[]) =>
-      request<void>("POST", `${srv(server)}/files/delete`, { root, files }),
-    rename: (server: string, root: string, from: string, to: string) =>
-      request<void>("PUT", `${srv(server)}/files/rename`, { root, from, to }),
-    compress: (server: string, root: string, files: string[]) =>
-      request<ServerJob>("POST", `${srv(server)}/files/compress`, { root, files }),
-    decompress: (server: string, root: string, file: string) =>
-      request<ServerJob>("POST", `${srv(server)}/files/decompress`, { root, file }),
-    upload: (server: string, directory: string, files: File[]) => {
-      const form = new FormData()
-      files.forEach((f) => form.append("files", f, f.name))
-      return request<void>("POST", `${srv(server)}/files/upload?${q({ directory })}`, form)
-    },
+      request<ServerJob>("POST", `${serverFiles(server)}/pull`, { url, directory, filename: filename || undefined }),
   },
 }
 
@@ -142,6 +121,5 @@ export const urls = {
   /** The console websocket of a server (wss: on HTTPS pages). */
   console: (server: string) =>
     `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/api${srv(server)}/ws`,
-  fileDownload: (server: string, file: string) => `/api${srv(server)}/files/download?${q({ file })}`,
   eggExport: (name: string, format: EggExportFormat) => `/api${egg(name)}/export?${q({ format, download: "true" })}`,
 }

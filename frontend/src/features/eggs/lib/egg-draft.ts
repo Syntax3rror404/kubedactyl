@@ -8,7 +8,15 @@ export type FieldErrors = Record<string, string>
  * Change handler of the editor sections. reindexed: list entries were removed or moved, so the field errors of the
  * last save (keyed by index) no longer fit and are dropped.
  */
-export type SpecChange = (patch: Partial<EggSpec>, reindexed?: boolean) => void
+type SpecChange = (patch: Partial<EggSpec>, reindexed?: boolean) => void
+
+/** What every section of the editor gets; self is the name of the saved egg (none for a new one). */
+export interface SectionProps {
+  spec: EggSpec
+  onChange: SpecChange
+  errors: FieldErrors
+  self?: string
+}
 
 export type SectionId = "config" | "images" | "process" | "variables" | "install"
 
@@ -61,6 +69,10 @@ export function errorCount(errors: FieldErrors, id: SectionId): number {
   const fields = sections.find((s) => s.id === id)!.fields
   return Object.keys(errors).filter((k) => fields.includes(k.split(".")[0])).length
 }
+
+/** The first error of a list field ("startupDone") or its entries ("startupDone.1"). */
+export const errorsBelow = (errors: FieldErrors, field: string): string | undefined =>
+  Object.entries(errors).find(([k]) => k === field || k.startsWith(`${field}.`))?.[1]
 
 /** The first section with a field error of a failed save; the editor jumps to it. */
 export function firstErrorSection(err: Error): SectionId | undefined {

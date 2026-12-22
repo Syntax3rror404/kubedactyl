@@ -4,12 +4,12 @@ import { useNavigate } from "react-router"
 import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
+import { SwitchField } from "@/base/components/fields"
 import { failed, useSettings } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Switch } from "@/components/ui/switch"
+import { FieldGroup } from "@/components/ui/field"
 import { DangerRow } from "@/features/servers/components/danger-zone"
-import { PlacementSelect } from "@/features/servers/components/placement-fields"
+import { PlacementField } from "@/features/servers/components/placement-fields"
 import { serverName } from "@/lib/format"
 import { useMigrateServer } from "@/lib/queries"
 import type { GameServer } from "@/lib/types"
@@ -61,22 +61,22 @@ export function MigrateServer({ server }: { server: GameServer }) {
         onConfirm={() => migrate.mutate({ storageClass: target, startOnCompletion: start })}
       >
         <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="migrate-storage">Storage class</FieldLabel>
-            <PlacementSelect
-              id="migrate-storage"
-              value={target}
-              options={options}
-              defaultName={settings.data?.defaultStorageClass}
-              placeholder="Choose a storage class"
-              onChange={setTarget}
-            />
-            {current && <FieldDescription>Current storage class: {current}</FieldDescription>}
-          </Field>
-          <Field orientation="horizontal">
-            <Switch id="migrate-start" checked={start} onCheckedChange={setStart} />
-            <FieldLabel htmlFor="migrate-start">Start the server after the migration</FieldLabel>
-          </Field>
+          <PlacementField
+            id="migrate-storage"
+            label="Storage class"
+            hint={current && `Current storage class: ${current}`}
+            value={target}
+            options={options}
+            defaultName={settings.data?.defaultStorageClass}
+            placeholder="Choose a storage class"
+            onChange={setTarget}
+          />
+          <SwitchField
+            id="migrate-start"
+            label="Start the server after the migration"
+            checked={start}
+            onChange={setStart}
+          />
         </FieldGroup>
       </ConfirmDialog>
     </DangerRow>

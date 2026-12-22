@@ -8,7 +8,6 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"app/api/v1alpha1"
@@ -105,7 +104,7 @@ func (a *API) createServer(w http.ResponseWriter, r *http.Request) {
 		a.Fail(w, r, err)
 		return
 	}
-	a.Trigger(gs.Namespace, gs.Name)
+	a.Ops.Trigger(gs.Namespace, gs.Name)
 	a.Audit(r, "server created", "server", gs.Name, "egg", gs.Spec.EggRef, "namespace", gs.Namespace)
 	api.JSON(w, http.StatusCreated, gs)
 }
@@ -171,7 +170,7 @@ func (a *API) newGameServer(
 			State:                 state,
 			InstallRevision:       1,
 			SkipInstall:           req.SkipInstall,
-			CrashRestart:          ptr.To(true),
+			CrashRestart:          new(true),
 			StopTimeoutSeconds:    600,
 		},
 	}, nil

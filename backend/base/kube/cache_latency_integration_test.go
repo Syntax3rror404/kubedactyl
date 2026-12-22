@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,8 +41,7 @@ func TestCacheLatencyIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	_ = direct.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}})
 	defer func() {
 		_ = direct.Delete(context.Background(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}})
@@ -60,7 +59,7 @@ func TestCacheLatencyIntegration(t *testing.T) {
 	_ = c.List(ctx, &corev1.ConfigMapList{}, client.InNamespace(ns))
 
 	var lat []time.Duration
-	for i := 0; i < 18; i++ {
+	for i := range 18 {
 		name := fmt.Sprintf("probe-%d", i)
 		start := time.Now()
 		if err := direct.Create(
@@ -82,6 +81,6 @@ func TestCacheLatencyIntegration(t *testing.T) {
 		t.Logf("%s visible after %v", name, time.Since(start).Round(10*time.Millisecond))
 		time.Sleep(5 * time.Second)
 	}
-	sort.Slice(lat, func(i, j int) bool { return lat[i] < lat[j] })
+	slices.Sort(lat)
 	t.Logf("median %v, max %v", lat[len(lat)/2].Round(10*time.Millisecond), lat[len(lat)-1].Round(10*time.Millisecond))
 }

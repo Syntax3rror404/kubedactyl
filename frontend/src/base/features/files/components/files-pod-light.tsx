@@ -1,15 +1,15 @@
-import { useFilesPodState } from "@/lib/queries"
+import { useFilesPodState } from "@/base/lib/queries"
 import { cn } from "@/lib/utils"
 
 // Green and yellow in turn while the file container starts.
 const keyframes =
   "@keyframes blink-starting { 0% { background-color: var(--color-success) } " +
-  "50%, 100% { background-color: var(--color-pending) } }"
+  "50%, 100% { background-color: var(--color-warning) } }"
 
 const lights = {
   Ready: { className: "bg-success", label: "running" },
   Starting: {
-    className: "animate-[blink-starting_1s_steps(1,end)_infinite] motion-reduce:animate-none motion-reduce:bg-pending",
+    className: "animate-[blink-starting_1s_steps(1,end)_infinite] motion-reduce:animate-none motion-reduce:bg-warning",
     label: "starting",
   },
   Stopping: { className: "bg-destructive", label: "stopping" },
@@ -20,8 +20,8 @@ const lights = {
  * Light on the Files tab: file container running (green), stopped (red) or starting (green/yellow).
  * The keyframes come with the component: React puts the `<style>` into the head once.
  */
-export function FilesPodLight({ server }: { server: string }) {
-  const { data } = useFilesPodState(server)
+export function FilesPodLight({ path }: { path: string }) {
+  const { data } = useFilesPodState(path)
   if (!data) return null
   const light = lights[data.state] ?? lights.Stopped
   return (

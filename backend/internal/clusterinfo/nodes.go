@@ -11,6 +11,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"app/base/guard"
 )
 
 // Usage is live resource usage from metrics-server.
@@ -127,7 +129,7 @@ func (s *Service) Nodes(ctx context.Context) (*NodesResponse, error) {
 	resp.Totals = totals(resp.Nodes, data.metricsOK)
 	if len(toProbe) > 0 {
 		// Not the request context: the probes outlive the request.
-		go s.ProbeNodes(context.Background(), toProbe)
+		guard.Go(s.Log, func() { s.ProbeNodes(context.Background(), toProbe) })
 	}
 	return resp, nil
 }

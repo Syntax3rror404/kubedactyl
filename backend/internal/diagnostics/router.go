@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"sync"
 	"time"
 
 	"app/api/v1alpha1"
 	"app/base/checks"
+	"app/base/guard"
 )
 
 // routerChecks tests each port through the public address (NAT loopback) while the server runs.
@@ -17,7 +17,7 @@ func (d *Diagnoser) routerChecks(ctx context.Context, in Input, v4 []netip.Addr)
 	gs := in.Server
 	public := firstPublic(v4)
 	out := make([]checks.Check, len(gs.Spec.Ports))
-	var wg sync.WaitGroup
+	var wg guard.Group
 	for i, port := range gs.Spec.Ports {
 		id, label := fmt.Sprintf("router-%d", port), fmt.Sprintf("Router forwarding, port %d", port)
 		switch {

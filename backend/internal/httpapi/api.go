@@ -31,8 +31,6 @@ type API struct {
 	Schedules *schedule.Runner
 	// Ops performs the actions on servers (power, commands, reinstall, transfer, migration).
 	Ops *serverctl.Ops
-	// Trigger requests an immediate reconcile of a server.
-	Trigger func(namespace, server string)
 	// Eggs stores eggs (create, import, update, delete).
 	Eggs *eggstore.Store
 	// Library lists the eggs of the git repositories in the settings (kept in memory only).
@@ -72,7 +70,7 @@ func (a *API) Register(m *api.Mux) {
 }
 
 // registerServers adds the routes of the servers. Each group adds a check to the one before:
-//  1. Read: users see the servers in their own namespace, subusers the ones shared with them (loadServer).
+//  1. Read: users see the servers in their own namespace, subusers the ones shared with them (findServer).
 //  2. Not locked: blocked while the server is being removed, and for its owner while it is suspended.
 //  3. Control: power and commands, also for subusers with the control share.
 //  4. Full access: the owner and administrators, never subusers.
@@ -80,47 +78,47 @@ func (a *API) Register(m *api.Mux) {
 func (a *API) registerServers(u *api.Mux) {
 	// 1. Read
 	u.Handle("GET /servers", a.listServers)
-	u.Handle("GET /servers/{server}", a.getServer)
-	u.Handle("GET /servers/{server}/stats", a.getServerStats)
-	u.With(a.requireAccess(accessFull)).Handle("GET /servers/{server}/diagnostics", a.getServerDiagnostics)
+	u.Handle("GET /servers/{server}", a.forServer(a.getServer))
+	u.Handle("GET /servers/{server}/stats", a.forServer(a.getServerStats))
+	u.With(a.requireAccess(accessFull)).Handle("GET /servers/{server}/diagnostics", a.forServer(a.getServerDiagnostics))
 
 	// 2. Not locked
 	l := u.With(a.notLocked)
-	l.Handle("GET /servers/{server}/ws", a.openConsole)
+	l.Handle("GET /servers/{server}/ws", a.forServer(a.openConsole))
 	// 3. Control
 	c := l.With(a.requireAccess(accessControl))
-	c.Handle("POST /servers/{server}/power", a.sendPower)
-	c.Handle("POST /servers/{server}/command", a.sendCommand)
+	c.Handle("POST /servers/{server}/power", a.forServer(a.sendPower))
+	c.Handle("POST /servers/{server}/command", a.forServer(a.sendCommand))
 
 	// 4. Full access
 	s := l.With(a.requireAccess(accessFull))
-	s.Handle("PATCH /servers/{server}", a.updateServer)
-	s.Handle("POST /servers/{server}/reinstall", a.reinstallServer)
-	s.Handle("GET /servers/{server}/schedules", a.listSchedules)
-	s.Handle("PUT /servers/{server}/schedules", a.updateSchedules)
-	s.Handle("POST /servers/{server}/schedules/{schedule}/run", a.runSchedule)
-	s.Handle("GET /servers/{server}/jobs", a.listJobs)
-	s.Handle("POST /servers/{server}/jobs/{job}/cancel", a.cancelJob)
-	s.Handle("POST /servers/{server}/backups", a.createBackup)
-	s.Handle("POST /servers/{server}/backups/{backup}/restore", a.restoreBackup)
-	s.Handle("GET /servers/{server}/files/session", a.getFilesSession)
-	s.Handle("POST /servers/{server}/files/session", a.openFilesSession)
+	s.Handle("PATCH /servers/{server}", a.forServer(a.updateServer))
+	s.Handle("POST /servers/{server}/reinstall", a.forServer(a.reinstallServer))
+	s.Handle("GET /servers/{server}/schedules", a.forServer(a.listSchedules))
+	s.Handle("PUT /servers/{server}/schedules", a.forServer(a.updateSchedules))
+	s.Handle("POST /servers/{server}/schedules/{schedule}/run", a.forServer(a.runSchedule))
+	s.Handle("GET /servers/{server}/jobs", a.forServer(a.listJobs))
+	s.Handle("POST /servers/{server}/jobs/{job}/cancel", a.forServer(a.cancelJob))
+	s.Handle("POST /servers/{server}/backups", a.forServer(a.createBackup))
+	s.Handle("POST /servers/{server}/backups/{backup}/restore", a.forServer(a.restoreBackup))
+	s.Handle("GET /servers/{server}/files/session", a.forServer(a.getFilesSession))
+	s.Handle("POST /servers/{server}/files/session", a.forServer(a.openFilesSession))
 
 	// 5. Files
 	f := s.With(a.requireFilesPod, a.remeasureDisk)
-	f.Handle("GET /servers/{server}/backups", a.listBackups)
-	f.Handle("DELETE /servers/{server}/backups/{backup}", a.deleteBackup)
-	f.Handle("GET /servers/{server}/files/list", a.listFiles)
-	f.Handle("GET /servers/{server}/files/contents", a.readFile)
-	f.Handle("GET /servers/{server}/files/download", a.downloadFile)
-	f.Handle("POST /servers/{server}/files/write", a.writeFile)
-	f.Handle("POST /servers/{server}/files/create-folder", a.createFolder)
-	f.Handle("POST /servers/{server}/files/delete", a.deleteFiles)
-	f.Handle("PUT /servers/{server}/files/rename", a.renameFile)
-	f.Handle("POST /servers/{server}/files/upload", a.uploadFiles)
-	f.Handle("POST /servers/{server}/files/compress", a.compressFiles)
-	f.Handle("POST /servers/{server}/files/decompress", a.decompressFile)
-	f.Handle("POST /servers/{server}/files/pull", a.pullFile)
+	f.Handle("GET /servers/{server}/backups", a.forServer(a.listBackups))
+	f.Handle("DELETE /servers/{server}/backups/{backup}", a.forServer(a.deleteBackup))
+	f.Handle("GET /servers/{server}/files/list", a.forFiles(a.listFiles))
+	f.Handle("GET /servers/{server}/files/contents", a.forFiles(a.readFile))
+	f.Handle("GET /servers/{server}/files/download", a.forFiles(a.downloadFile))
+	f.Handle("POST /servers/{server}/files/write", a.forFiles(a.writeFile))
+	f.Handle("POST /servers/{server}/files/create-folder", a.forFiles(a.createFolder))
+	f.Handle("POST /servers/{server}/files/delete", a.forFiles(a.deleteFiles))
+	f.Handle("PUT /servers/{server}/files/rename", a.forFiles(a.renameFile))
+	f.Handle("POST /servers/{server}/files/upload", a.forFiles(a.uploadFiles))
+	f.Handle("POST /servers/{server}/files/compress", a.forFiles(a.compressFiles))
+	f.Handle("POST /servers/{server}/files/decompress", a.forFiles(a.decompressFile))
+	f.Handle("POST /servers/{server}/files/pull", a.forFiles(a.pullFile))
 }
 
 // registerAdmin adds the routes only administrators may use.
@@ -143,10 +141,10 @@ func (a *API) registerAdmin(adm *api.Mux) {
 	adm.Handle("GET /eggs/{egg}/export", a.exportEgg)
 	adm.Handle("POST /eggs/{egg}/update-from-url", a.updateEggFromURL)
 	adm.Handle("POST /servers", a.createServer)
-	adm.Handle("DELETE /servers/{server}", a.deleteServer)
+	adm.Handle("DELETE /servers/{server}", a.forServer(a.deleteServer))
 	locked := adm.With(a.notLocked)
-	locked.Handle("POST /servers/{server}/suspend", a.suspendServer)
-	locked.Handle("POST /servers/{server}/transfer", a.transferServer)
-	locked.Handle("POST /servers/{server}/migrate", a.migrateServer)
-	adm.Handle("POST /servers/{server}/migrate/cancel", a.cancelMigration)
+	locked.Handle("POST /servers/{server}/suspend", a.forServer(a.suspendServer))
+	locked.Handle("POST /servers/{server}/transfer", a.forServer(a.transferServer))
+	locked.Handle("POST /servers/{server}/migrate", a.forServer(a.migrateServer))
+	adm.Handle("POST /servers/{server}/migrate/cancel", a.forServer(a.cancelMigration))
 }

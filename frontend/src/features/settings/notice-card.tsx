@@ -1,6 +1,7 @@
 import { MegaphoneIcon } from "lucide-react"
 
-import { SettingsCard, SettingsField } from "@/base/features/settings/settings-card"
+import { FormField } from "@/base/components/fields"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import { tooLong, type SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -15,7 +16,7 @@ export function NoticeCard({ draft, onChange, errors }: SettingsCardProps) {
       title="Server notice"
       description="Shown as a dialog whenever users open one of their servers. Empty shows nothing."
     >
-      <SettingsField
+      <FormField
         id="notice"
         label="Notice"
         hint={`Plain text, line breaks are kept · ${notice.length} / ${MAX_NOTICE}`}
@@ -30,7 +31,7 @@ export function NoticeCard({ draft, onChange, errors }: SettingsCardProps) {
             placeholder="e.g. Maintenance on Sunday 22:00, servers restart automatically."
           />
         )}
-      </SettingsField>
+      </FormField>
     </SettingsCard>
   )
 }

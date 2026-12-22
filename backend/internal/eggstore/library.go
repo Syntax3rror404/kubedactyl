@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"app/api/v1alpha1"
+	"app/base/guard"
 	"app/internal/egg"
 )
 
@@ -94,7 +95,7 @@ func (l *Library) List(ctx context.Context, repos []string, refresh bool) []Libr
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	out := make([]LibraryRepository, len(repos))
-	var wg sync.WaitGroup
+	var wg guard.Group
 	for i, url := range repos {
 		if r, ok := l.cache[url]; ok && !refresh && time.Since(r.FetchedAt) < LibraryCacheTTL {
 			out[i] = r

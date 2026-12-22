@@ -1,8 +1,9 @@
 import { AlertTriangleIcon, NetworkIcon } from "lucide-react"
 
 import { Callout } from "@/base/components/callout"
+import { SwitchField } from "@/base/components/fields"
 import { UsageBar } from "@/base/components/usage-bar"
-import { SettingsCard, SwitchField } from "@/base/features/settings/settings-card"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"

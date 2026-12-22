@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { isFileDrag } from "@/features/servers/lib/files"
+import { isFileDrag } from "@/base/features/files/lib/files"
 
 /**
  * Drop zone for files dragged from the desktop (not entries moved inside the file table): spread

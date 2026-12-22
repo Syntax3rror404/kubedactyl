@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
 import { LibraryIcon, XIcon } from "lucide-react"
 
+import { FormField } from "@/base/components/fields"
 import { CheckStatusIcon } from "@/base/components/status-icons"
-import { SettingsCard, SettingsField } from "@/base/features/settings/settings-card"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { fieldErrors } from "@/base/lib/validation"
 import { EggCountBadge } from "@/components/common/egg-count-badge"
@@ -42,7 +43,7 @@ export function EggLibrariesCard({ draft, onChange, errors }: SettingsCardProps)
       title="Egg library"
       description="Git repositories whose eggs the library offers to install."
     >
-      <SettingsField id="egg-library-0" label="Repositories" error={errors.eggLibraries}>
+      <FormField id="egg-library-0" label="Repositories" error={errors.eggLibraries}>
         {() =>
           rows.map((url, i) => (
             <RepositoryRow
@@ -59,7 +60,7 @@ export function EggLibrariesCard({ draft, onChange, errors }: SettingsCardProps)
             />
           ))
         }
-      </SettingsField>
+      </FormField>
     </SettingsCard>
   )
 }

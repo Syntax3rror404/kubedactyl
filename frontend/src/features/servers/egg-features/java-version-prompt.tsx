@@ -1,13 +1,12 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
+import { SelectInput } from "@/base/components/fields"
 import { failed } from "@/base/lib/queries"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { FeaturePrompt } from "@/features/servers/egg-features/feature-prompt"
-import { useConsoleMatch, type Subscribe } from "@/features/servers/egg-features/use-console-match"
+import { FeaturePrompt, type FeatureProps } from "@/features/servers/egg-features/feature-prompt"
+import { useConsoleMatch } from "@/features/servers/egg-features/use-console-match"
 import { imageOptions } from "@/features/servers/lib/startup"
 import { useUpdateAndStartServer } from "@/lib/queries"
-import type { Egg, GameServer } from "@/lib/types"
 
 // The patterns of the egg feature in Pterodactyl and Pelican (case-insensitive substrings).
 const patterns = [
@@ -20,22 +19,9 @@ const patterns = [
 ]
 
 /** Egg feature "java_version": the server needs another Java, so the user picks one of the egg's images. */
-export function JavaVersionPrompt({
-  server,
-  egg,
-  subscribe,
-  running,
-  isAdmin,
-}: {
-  server: GameServer
-  egg: Egg
-  subscribe: Subscribe
-  running: boolean
-  isAdmin: boolean
-}) {
+export function JavaVersionPrompt({ server, egg, subscribe, running, isAdmin }: FeatureProps) {
   const { open, dismiss } = useConsoleMatch(server.metadata.name, subscribe, patterns, running)
   const images = egg.spec.dockerImages.filter((i) => i.image !== server.spec.image)
-  const options = imageOptions(images)
   // Users never replace a custom image an administrator has set.
   const custom = !egg.spec.dockerImages.some((i) => i.image === server.spec.image)
   const canChange = images.length > 0 && (isAdmin || !custom)
@@ -70,18 +56,7 @@ export function JavaVersionPrompt({
       }
     >
       {canChange && (
-        <Select items={options} value={picked} onValueChange={(v) => v && setImage(v)}>
-          <SelectTrigger className="w-full" aria-label="Docker image">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((i) => (
-              <SelectItem key={i.value} value={i.value}>
-                {i.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SelectInput aria-label="Docker image" items={imageOptions(images)} value={picked} onChange={setImage} />
       )}
     </FeaturePrompt>
   )

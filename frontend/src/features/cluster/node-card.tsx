@@ -1,5 +1,6 @@
-import { AlertTriangleIcon, CpuIcon, HardDriveIcon, MemoryStickIcon, MonitorIcon } from "lucide-react"
+import { AlertTriangleIcon, CpuIcon, MemoryStickIcon, MonitorIcon } from "lucide-react"
 
+import { DetailList } from "@/base/components/detail-list"
 import { GlowCard } from "@/base/components/glow-card"
 import { UsageRow } from "@/base/components/usage-bar"
 import { formatBytes, formatCores, formatPercent, formatRelativeTime, plural } from "@/base/lib/format"
@@ -49,29 +50,17 @@ export function NodeCard({ node: n }: { node: ClusterNode }) {
           />
         </div>
 
-        <dl className="mt-auto grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t pt-3 text-xs">
-          <dt className="text-muted-foreground">OS</dt>
-          <dd className="truncate text-right">
-            {n.osImage} · {n.architecture}
-          </dd>
-          <dt className="text-muted-foreground">Kernel</dt>
-          <dd className="truncate text-right">{n.kernelVersion}</dd>
-          <dt className="text-muted-foreground">Kubelet</dt>
-          <dd className="truncate text-right">
-            {n.kubeletVersion} · {n.containerRuntime.replace("://", " ")}
-          </dd>
-          <dt className="text-muted-foreground">Pods</dt>
-          <dd className="text-right tabular-nums">
-            {n.podsRunning} / {n.podsCapacity}
-          </dd>
-          <dt className="flex items-center gap-1 text-muted-foreground">
-            <HardDriveIcon className="size-3" />
-            Ephemeral
-          </dt>
-          <dd className="text-right tabular-nums">{formatBytes(n.ephemeralStorageBytes, 0)}</dd>
-          <dt className="text-muted-foreground">Joined</dt>
-          <dd className="text-right">{formatRelativeTime(n.createdAt)}</dd>
-        </dl>
+        <DetailList
+          className="mt-auto gap-x-4 gap-y-1 border-t pt-3 text-xs tabular-nums"
+          rows={[
+            ["OS", `${n.osImage} · ${n.architecture}`],
+            ["Kernel", n.kernelVersion],
+            ["Kubelet", `${n.kubeletVersion} · ${n.containerRuntime.replace("://", " ")}`],
+            ["Pods", `${n.podsRunning} / ${n.podsCapacity}`],
+            ["Ephemeral", formatBytes(n.ephemeralStorageBytes, 0)],
+            ["Joined", formatRelativeTime(n.createdAt)],
+          ]}
+        />
         {n.taints.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {n.taints.map((t) => (

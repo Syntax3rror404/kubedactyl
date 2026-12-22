@@ -73,8 +73,8 @@ func (s *Service) Jobs(ref Ref) []Job {
 	defer s.jobs.mu.Unlock()
 	list := s.jobs.jobs[ref]
 	out := make([]Job, 0, len(list))
-	for i := len(list) - 1; i >= 0; i-- {
-		out = append(out, *list[i])
+	for _, l := range slices.Backward(list) {
+		out = append(out, *l)
 	}
 	return out
 }

@@ -8,6 +8,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import type { useConsole } from "@/features/servers/hooks/use-console"
+import type { Egg, GameServer } from "@/lib/types"
+
+/** What every egg feature gets: the server and its console, whether it is active or running and who is looking. */
+export interface FeatureProps {
+  server: GameServer
+  egg: Egg
+  subscribe: ReturnType<typeof useConsole>["subscribe"]
+  active: boolean
+  running: boolean
+  isAdmin: boolean
+}
 
 /**
  * Dialog of an egg feature: closing it dismisses the matched console line. The dialog stays open while the confirm

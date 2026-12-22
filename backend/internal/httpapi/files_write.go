@@ -75,22 +75,10 @@ func (req DecompressFileRequest) Validate() error {
 //	@Success	204
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/files/write [post]
-func (a *API) writeFile(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
-	err := a.Files.Manager.Write(r.Context(), files.RefOf(gs), r.URL.Query().Get("file"), r.Body, deny)
-	if err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "file written", "server", gs.Name, "file", r.URL.Query().Get("file"))
-	w.WriteHeader(http.StatusNoContent)
+func (a *API) writeFile(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
+	file := r.URL.Query().Get("file")
+	err := a.Files.Manager.Write(r.Context(), ref, file, r.Body, deny)
+	a.Done(w, r, err, "file written", "server", ref.Name, "file", file)
 }
 
 // createFolder godoc
@@ -103,22 +91,14 @@ func (a *API) writeFile(w http.ResponseWriter, r *http.Request) {
 //	@Success	204
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/files/create-folder [post]
-func (a *API) createFolder(w http.ResponseWriter, r *http.Request) {
+func (a *API) createFolder(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	var req CreateFolderRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
 	folder := inRoot(req.Root, req.Name)
-	err := a.Files.Manager.CreateFolder(r.Context(), files.RefOf(gs), folder, deny)
-	a.Done(w, r, err, "folder created", "server", gs.Name, "folder", folder)
+	err := a.Files.Manager.CreateFolder(r.Context(), ref, folder, deny)
+	a.Done(w, r, err, "folder created", "server", ref.Name, "folder", folder)
 }
 
 // deleteFiles godoc
@@ -131,22 +111,14 @@ func (a *API) createFolder(w http.ResponseWriter, r *http.Request) {
 //	@Success	204
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/files/delete [post]
-func (a *API) deleteFiles(w http.ResponseWriter, r *http.Request) {
+func (a *API) deleteFiles(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	var req FilesRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
 	dir := cleanDir(req.Root)
-	err := a.Files.Manager.Delete(r.Context(), files.RefOf(gs), dir, req.Files, deny)
-	a.Done(w, r, err, "files deleted", "server", gs.Name, "folder", dir, "files", req.Files)
+	err := a.Files.Manager.Delete(r.Context(), ref, dir, req.Files, deny)
+	a.Done(w, r, err, "files deleted", "server", ref.Name, "folder", dir, "files", req.Files)
 }
 
 // renameFile godoc
@@ -160,23 +132,15 @@ func (a *API) deleteFiles(w http.ResponseWriter, r *http.Request) {
 //	@Success		204
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/files/rename [put]
-func (a *API) renameFile(w http.ResponseWriter, r *http.Request) {
+func (a *API) renameFile(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	var req RenameFileRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
 	from := inRoot(req.Root, req.From)
 	to := inRoot(req.Root, req.To)
-	err := a.Files.Manager.Rename(r.Context(), files.RefOf(gs), from, to, deny)
-	a.Done(w, r, err, "file renamed", "server", gs.Name, "from", from, "to", to)
+	err := a.Files.Manager.Rename(r.Context(), ref, from, to, deny)
+	a.Done(w, r, err, "file renamed", "server", ref.Name, "from", from, "to", to)
 }
 
 // uploadFiles godoc
@@ -190,15 +154,7 @@ func (a *API) renameFile(w http.ResponseWriter, r *http.Request) {
 //	@Success	204
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/files/upload [post]
-func (a *API) uploadFiles(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
+func (a *API) uploadFiles(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	dir := cleanDir(r.URL.Query().Get("directory"))
 	// Streamed straight into the file container, nothing is buffered on disk.
 	err := api.Uploads(r, "files", func(name string, body io.Reader) error {
@@ -206,10 +162,10 @@ func (a *API) uploadFiles(w http.ResponseWriter, r *http.Request) {
 			return files.ErrBadName
 		}
 		file := path.Join(dir, name)
-		if err := a.Files.Manager.Write(r.Context(), files.RefOf(gs), file, body, deny); err != nil {
+		if err := a.Files.Manager.Write(r.Context(), ref, file, body, deny); err != nil {
 			return err
 		}
-		a.Audit(r, "file uploaded", "server", gs.Name, "file", file)
+		a.Audit(r, "file uploaded", "server", ref.Name, "file", file)
 		return nil
 	})
 	if err != nil {
@@ -231,27 +187,15 @@ func (a *API) uploadFiles(w http.ResponseWriter, r *http.Request) {
 //	@Success		202		{object}	files.Job
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/files/compress [post]
-func (a *API) compressFiles(w http.ResponseWriter, r *http.Request) {
+func (a *API) compressFiles(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	var req FilesRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
 	dir := cleanDir(req.Root)
-	job, err := a.Files.StartCompress(files.RefOf(gs), dir, req.Files, deny)
-	if err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "compression started", "server", gs.Name, "folder", dir, "files", req.Files, "archive", job.Label)
-	api.JSON(w, http.StatusAccepted, job)
+	job, err := a.Files.StartCompress(ref, dir, req.Files, deny)
+	a.jobStarted(w, r, job, err, "compression started",
+		"server", ref.Name, "folder", dir, "files", req.Files, "archive", job.Label)
 }
 
 // decompressFile godoc
@@ -266,25 +210,12 @@ func (a *API) compressFiles(w http.ResponseWriter, r *http.Request) {
 //	@Success		202		{object}	files.Job
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/files/decompress [post]
-func (a *API) decompressFile(w http.ResponseWriter, r *http.Request) {
+func (a *API) decompressFile(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	var req DecompressFileRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
 	archive := inRoot(req.Root, req.File)
-	job, err := a.Files.StartDecompress(files.RefOf(gs), archive, deny)
-	if err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "extraction started", "server", gs.Name, "archive", archive)
-	api.JSON(w, http.StatusAccepted, job)
+	job, err := a.Files.StartDecompress(ref, archive, deny)
+	a.jobStarted(w, r, job, err, "extraction started", "server", ref.Name, "archive", archive)
 }

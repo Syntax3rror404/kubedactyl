@@ -2,7 +2,7 @@ import { baseKeys } from "@/base/lib/queries/keys"
 
 /**
  * React Query cache keys: the base ones and this app's. refresh() matches a key exactly, so reloading a list never
- * reloads the details below it (stats, jobs, file listings, diagnostics); refreshAll() reloads a group (keys.allFiles).
+ * reloads the details below it (stats, jobs, diagnostics); refreshAll() reloads a group (keys.allFiles).
  */
 export const keys = {
   ...baseKeys,
@@ -25,11 +25,4 @@ export const keys = {
   schedules: (server: string) => ["servers", server, "schedules"] as const,
   backups: (server: string) => ["servers", server, "backups"] as const,
   jobs: (server: string) => ["servers", server, "jobs"] as const,
-  /** Group of the listings and contents of a server's files (the session keys are separate); see refreshAll. */
-  allFiles: (server: string) => ["servers", server, "files"] as const,
-  files: (server: string, dir: string) => ["servers", server, "files", "list", dir] as const,
-  fileContent: (server: string, file: string) => ["servers", server, "files", "content", file] as const,
-  filesOpen: (server: string) => ["servers", server, "files-open"] as const,
-  filesSession: (server: string) => ["servers", server, "files-session"] as const,
-  filesPodState: (server: string) => ["servers", server, "files-pod-state"] as const,
 }

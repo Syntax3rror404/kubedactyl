@@ -3,8 +3,10 @@ package httpapi
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"net/http"
-	"sort"
+	"slices"
+	"strings"
 	"time"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -33,10 +35,9 @@ func (a *API) listEggs(w http.ResponseWriter, r *http.Request) {
 		a.Fail(w, r, err)
 		return
 	}
-	sort.Slice(
-		list.Items,
-		func(i, j int) bool { return list.Items[i].Spec.DisplayName < list.Items[j].Spec.DisplayName },
-	)
+	slices.SortFunc(list.Items, func(a, b v1alpha1.Egg) int {
+		return strings.Compare(strings.ToLower(a.Spec.DisplayName), strings.ToLower(b.Spec.DisplayName))
+	})
 	p := api.PrincipalOf(r)
 	for i := range list.Items {
 		visibleEgg(p, &list.Items[i])
@@ -71,10 +72,10 @@ func (a *API) loadEgg(w http.ResponseWriter, r *http.Request, name string) (*v1a
 }
 
 // eggsByName returns all eggs keyed by name (for visibleServer); empty when they cannot be read.
-func (a *API) eggsByName(w http.ResponseWriter, r *http.Request) map[string]*v1alpha1.Egg {
+func (a *API) eggsByName(ctx context.Context) map[string]*v1alpha1.Egg {
 	var list v1alpha1.EggList
 	out := map[string]*v1alpha1.Egg{}
-	if err := a.Client.List(r.Context(), &list, client.InNamespace(a.Opts.Namespace)); err == nil {
+	if err := a.Client.List(ctx, &list, client.InNamespace(a.Opts.Namespace)); err == nil {
 		for i := range list.Items {
 			out[list.Items[i].Name] = &list.Items[i]
 		}

@@ -1,9 +1,10 @@
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, GaugeIcon } from "lucide-react"
 
 import { Callout } from "@/base/components/callout"
+import { GroupLabel, SectionHeading } from "@/base/components/section-heading"
 import { SpeedGauge, SpeedPath } from "@/base/features/speedtest/speedtest-gauge"
 import { useAuth } from "@/base/hooks/use-auth"
-import { formatMbps, formatMs, plural } from "@/base/lib/format"
+import { formatMbps, formatMs, plural, sentence } from "@/base/lib/format"
 import { failed, useBrowserSpeedtest, useSpeedtest, useStartSpeedtest, type SpeedtestLive } from "@/base/lib/queries"
 import type { SpeedtestNodeResult, SpeedtestOutcome, SpeedtestResult, SpeedtestRun } from "@/base/lib/types"
 import { Button } from "@/components/ui/button"
@@ -45,13 +46,16 @@ function Speedtest() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">Speedtest</h2>
-        <Button variant="outline" disabled={running} onClick={() => browser.mutate()}>
-          {running ? <Spinner /> : <GaugeIcon />}
-          Run
-        </Button>
-      </div>
+      <SectionHeading
+        action={
+          <Button variant="outline" disabled={running} onClick={() => browser.mutate()}>
+            {running ? <Spinner /> : <GaugeIcon />}
+            Run
+          </Button>
+        }
+      >
+        Speedtest
+      </SectionHeading>
       <Card>
         <CardContent className="space-y-6 text-sm">
           {run.data?.error && <Callout tone="danger">{sentence(run.data.error)}</Callout>}
@@ -144,10 +148,10 @@ function Summary({
   const mean = average(nodes, pick)
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium tracking-wide text-muted-foreground">
-        <span className="uppercase">{title}</span>
-        {via && <span className="font-normal tracking-normal"> via {via}</span>}
-      </p>
+      <GroupLabel>
+        {title}
+        {via && <span className="font-normal tracking-normal normal-case"> via {via}</span>}
+      </GroupLabel>
       <div className="grid gap-2 sm:grid-cols-3">
         <Tile label="Worst" tone="bg-warning" node={worst?.node} outcome={worst && pick(worst)} />
         <Tile label="Average" node={mean && plural(reached.length, "node")} outcome={mean && { result: mean }} />
@@ -270,6 +274,3 @@ function Measured({ label, outcome, running }: { label: string; outcome?: Speedt
     </div>
   )
 }
-
-/** Backend errors start lowercase (Go style); shown on their own they start uppercase. */
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

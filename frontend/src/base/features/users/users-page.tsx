@@ -5,10 +5,10 @@ import { toast } from "sonner"
 import { deleteUserNote, usersHint, userTables } from "@/app/users"
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { QueryState } from "@/base/components/query-state"
+import { SectionHeading } from "@/base/components/section-heading"
 import { InviteDialog } from "@/base/features/users/invite-dialog"
 import { UserDialog } from "@/base/features/users/user-dialog"
 import { UserTable } from "@/base/features/users/user-table"
-import { useRetained } from "@/base/hooks/use-retained"
 import { PageHeader } from "@/base/layout/page-header"
 import { failed, useDeleteUser, useInvites, useUsers } from "@/base/lib/queries"
 import type { UserView } from "@/base/lib/types"
@@ -27,7 +27,7 @@ export function UsersPage() {
   const invites = useInvites()
   const [dialog, setDialog] = useState<Dialog>(null)
   const remove = useDeleteUser({ onError: failed("delete the user") })
-  const deleting = useRetained(dialog?.kind === "delete" ? dialog.user : null)
+  const deleting = dialog?.kind === "delete" ? dialog.user : null
   const deleteUser = (user: UserView) =>
     remove.mutate(user.username, {
       onSuccess: () => toast.success(`${user.username} deleted`, { description: deleteUserNote(user).done }),
@@ -57,21 +57,14 @@ export function UsersPage() {
       />
       <QueryState query={users}>
         {(list) =>
-          userTables(list, invites.data ?? []).map(({ title, ...table }) => {
-            const card = (
-              <Card key={title} className="py-0">
+          userTables(list, invites.data ?? []).map(({ title, ...table }) => (
+            <section key={title ?? ""} className="space-y-4">
+              {title && <SectionHeading>{title}</SectionHeading>}
+              <Card className="py-0">
                 <UserTable {...table} {...actions} />
               </Card>
-            )
-            return title ? (
-              <section key={title} className="space-y-4">
-                <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-                {card}
-              </section>
-            ) : (
-              card
-            )
-          })
+            </section>
+          ))
         }
       </QueryState>
       <InviteDialog open={dialog?.kind === "invite"} onClose={() => setDialog(null)} />

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, PlusIcon } from "lucide-react"
-import { useNavigate, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { QueryState } from "@/base/components/query-state"
+import { UnsavedGuard } from "@/base/components/unsaved-guard"
 import { useDraft } from "@/base/hooks/use-draft"
 import { PageHeader } from "@/base/layout/page-header"
 import { failed } from "@/base/lib/queries"
@@ -14,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { EggSection } from "@/features/eggs/components/editor/egg-section"
 import { EggSummary } from "@/features/eggs/components/editor/egg-summary"
-import { UnsavedGuard } from "@/features/eggs/components/editor/unsaved-guard"
 import {
   duplicateSpec,
   emptyEggSpec,
@@ -62,8 +62,7 @@ function stepErrors(step: string, s: EggSpec): FieldErrors {
 }
 
 function EggWizard({ initial, copyOf }: { initial: EggSpec; copyOf?: string }) {
-  const navigate = useNavigate()
-  const { draft, setDraft, dirty } = useDraft(initial)
+  const { draft, patch, dirty } = useDraft(initial)
   const [step, setStep] = useState(0)
   const [reached, setReached] = useState(0)
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -73,7 +72,7 @@ function EggWizard({ initial, copyOf }: { initial: EggSpec; copyOf?: string }) {
   const create = useCreateEgg({
     onSuccess: (egg) => {
       toast.success(`Egg “${egg.spec.displayName}” created`)
-      setCreated(egg.metadata.name)
+      setCreated(`/eggs/${egg.metadata.name}`)
     },
     onError: (err) => {
       setErrors(fieldErrors(err))
@@ -82,9 +81,6 @@ function EggWizard({ initial, copyOf }: { initial: EggSpec; copyOf?: string }) {
       failed("create the egg")(err)
     },
   })
-  useEffect(() => {
-    if (created) navigate(`/eggs/${created}`)
-  }, [created, navigate])
 
   const go = (to: number) => {
     if (to > step) {
@@ -101,7 +97,7 @@ function EggWizard({ initial, copyOf }: { initial: EggSpec; copyOf?: string }) {
 
   return (
     <div className="space-y-6">
-      <UnsavedGuard when={dirty && !created} />
+      <UnsavedGuard when={dirty} leaveTo={created} />
       <PageHeader
         title={copyOf ? `Duplicate ${copyOf}` : "New egg"}
         description="A template for game servers. You can change everything later."
@@ -156,8 +152,8 @@ function EggWizard({ initial, copyOf }: { initial: EggSpec; copyOf?: string }) {
             <EggSection
               id={current.id}
               spec={draft}
-              onChange={(patch, reindexed) => {
-                setDraft((d) => ({ ...d, ...patch }))
+              onChange={(changes, reindexed) => {
+                patch(changes)
                 if (reindexed) setErrors({})
               }}
               errors={errors}

@@ -1,5 +1,6 @@
-import { NetworkIcon, RocketIcon } from "lucide-react"
+import { RocketIcon } from "lucide-react"
 
+import { DetailList } from "@/base/components/detail-list"
 import { FloatingIcon } from "@/components/common/floating-icon"
 import { RainbowLine } from "@/components/common/rainbow-line"
 import { Button } from "@/components/ui/button"
@@ -7,16 +8,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { StartupPreview } from "@/features/servers/components/startup-preview"
+import type { SettingsDraft } from "@/features/servers/lib/settings-draft"
 import { formatCpuLimit, formatMiB } from "@/lib/format"
 
 /** Sticky summary of the create wizard with the startup preview and the create button. */
 export function CreateSummary({
   eggName,
   name,
-  memory,
-  cpu,
-  disk,
-  ports,
+  draft: { memory, cpu, disk, ports },
   startup,
   env,
   pending,
@@ -24,10 +23,7 @@ export function CreateSummary({
 }: {
   eggName: string
   name: string
-  memory: number
-  cpu: number
-  disk: number
-  ports: number[]
+  draft: Pick<SettingsDraft, "memory" | "cpu" | "disk" | "ports">
   startup: string
   env: Record<string, string>
   pending: boolean
@@ -41,23 +37,15 @@ export function CreateSummary({
         <CardDescription>{eggName}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-          <dt className="text-muted-foreground">Name</dt>
-          <dd className="truncate text-right font-medium">{name}</dd>
-          <dt className="text-muted-foreground">Memory</dt>
-          <dd className="text-right">{formatMiB(memory)}</dd>
-          <dt className="text-muted-foreground">CPU</dt>
-          <dd className="text-right">{formatCpuLimit(cpu)}</dd>
-          <dt className="text-muted-foreground">Disk</dt>
-          <dd className="text-right">{formatMiB(disk)}</dd>
-          <dt className="flex items-center gap-1 text-muted-foreground">
-            <NetworkIcon className="size-3.5" />
-            Ports
-          </dt>
-          <dd className={ports.length ? "text-right" : "text-right text-destructive"}>
-            {ports.length ? ports.join(", ") : "required"}
-          </dd>
-        </dl>
+        <DetailList
+          rows={[
+            ["Name", name],
+            ["Memory", formatMiB(memory)],
+            ["CPU", formatCpuLimit(cpu)],
+            ["Disk", formatMiB(disk)],
+            ["Ports", ports.join(", ") || <span className="text-destructive">required</span>],
+          ]}
+        />
         <Separator />
         <div className="space-y-1.5">
           <div className="text-xs font-medium text-muted-foreground">Startup command</div>

@@ -7,14 +7,9 @@ import (
 	"net/url"
 	"strings"
 
-	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-
 	"app/api/v1alpha1"
 	"app/app"
 	"app/base/auth"
-	"app/base/kube"
 	"app/base/validation"
 )
 
@@ -33,13 +28,9 @@ const memberGroupField = "oidc." + string(v1alpha1.DefaultRole) + "Group"
 // checks that the issuer answers.
 func normalizeOIDC(ctx context.Context, o v1alpha1.OIDCSettings) (v1alpha1.OIDCSettings, error) {
 	for _, f := range []*string{
-		&o.Name, &o.IssuerURL, &o.ClientID, &o.RedirectURL, &o.UsernameClaim, &o.GroupsClaim, &o.AdminGroup,
-		&o.MemberGroup,
+		&o.IssuerURL, &o.ClientID, &o.RedirectURL, &o.UsernameClaim, &o.GroupsClaim, &o.AdminGroup, &o.MemberGroup,
 	} {
 		*f = strings.TrimSpace(*f)
-	}
-	if n := len([]rune(o.Name)); n > maxOIDCName {
-		return o, validation.Field("oidc.name", fmt.Errorf("too long (%d of %d characters)", n, maxOIDCName))
 	}
 	if !o.Enabled {
 		return o, nil
@@ -72,24 +63,12 @@ func normalizeOIDC(ctx context.Context, o v1alpha1.OIDCSettings) (v1alpha1.OIDCS
 // it is kept in memory until the settings change.
 func (s *Store) OIDCClientSecret(ctx context.Context) (string, error) {
 	return s.secret.get(ctx, func(ctx context.Context) (string, error) {
-		secret := &corev1.Secret{}
-		err := s.Reader.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: OIDCSecret}, secret)
-		if err != nil && !apierrors.IsNotFound(err) {
-			return "", err
-		}
-		return string(secret.Data[oidcSecretKey]), nil
+		values, err := s.readSecret(ctx, OIDCSecret)
+		return values[oidcSecretKey], err
 	})
 }
 
 // UpdateOIDCClientSecret stores the client secret of the identity provider ("" removes it).
 func (s *Store) UpdateOIDCClientSecret(ctx context.Context, value string) error {
-	secret := &corev1.Secret{}
-	secret.Name, secret.Namespace = OIDCSecret, s.Namespace
-	err := kube.CreateOrPatch(ctx, s.Reader, s.Client, secret, func() error {
-		secret.Labels = map[string]string{"app.kubernetes.io/managed-by": app.ID}
-		secret.Data = map[string][]byte{oidcSecretKey: []byte(value)}
-		return nil
-	})
-	s.Forget()
-	return err
+	return s.writeSecret(ctx, OIDCSecret, map[string]string{oidcSecretKey: value})
 }

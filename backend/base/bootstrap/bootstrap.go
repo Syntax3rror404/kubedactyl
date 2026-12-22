@@ -25,6 +25,7 @@ import (
 	"app/api/v1alpha1"
 	"app/app"
 	"app/base/auth"
+	"app/base/users"
 )
 
 // Scheme knows the Kubernetes types, the app's CRDs and the CRD type itself (installCRDs reads it back).
@@ -153,9 +154,7 @@ func loadSessionSigner(ctx context.Context, c client.Client, ns string) (*auth.S
 	err := c.Get(ctx, client.ObjectKey{Namespace: ns, Name: sessionKeySecret}, secret)
 	if apierrors.IsNotFound(err) {
 		key := make([]byte, 32)
-		if _, err := rand.Read(key); err != nil {
-			return nil, err
-		}
+		_, _ = rand.Read(key) // never fails
 		secret = &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: sessionKeySecret, Namespace: ns, Labels: managedBy()},
 			Data:       map[string][]byte{"session-key": key},
@@ -184,14 +183,9 @@ var (
 // the web UI shows the setup page, which needs the setup token returned here (from <PREFIX>_SETUP_TOKEN or
 // generated and logged once). The token is empty when an administrator exists.
 func createAdmin(ctx context.Context, c client.Client, ns, url string, log *slog.Logger) (string, error) {
-	var users v1alpha1.UserList
-	if err := c.List(ctx, &users, client.InNamespace(ns)); err != nil {
+	accounts := &users.Store{Reader: c, Namespace: ns}
+	if n, err := accounts.ActiveAdmins(ctx); err != nil || n > 0 {
 		return "", err
-	}
-	for _, u := range users.Items {
-		if u.Spec.Role == v1alpha1.RoleAdmin && !u.Spec.Disabled {
-			return "", nil
-		}
 	}
 	password := os.Getenv(adminPasswordEnv)
 	if password == "" {

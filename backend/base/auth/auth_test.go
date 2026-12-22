@@ -112,7 +112,7 @@ func TestInviteToken(t *testing.T) {
 func TestLimiter(t *testing.T) {
 	l := NewLimiter(3, time.Minute)
 	now := time.Unix(0, 0)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if ok, _ := l.Take("k", now); !ok {
 			t.Fatalf("attempt %d blocked", i)
 		}

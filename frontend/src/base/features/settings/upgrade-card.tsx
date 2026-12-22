@@ -102,7 +102,7 @@ export function UpgradeCard() {
         )
       )}
       {st?.enabled && !target && !active && !st.error && st.checkedAt && (
-        <p className="text-sm text-muted-foreground">The panel is up to date.</p>
+        <p className="text-sm text-muted-foreground">Up to date.</p>
       )}
 
       <JobHistory status={st} />

@@ -13,11 +13,14 @@ import type { SpeedtestCurrent, SpeedtestResult, SpeedtestRun } from "@/base/lib
 /** The step of the browser measurement that runs now and its rate so far, like Current of a node. */
 export type SpeedtestLive = Pick<SpeedtestCurrent, "step" | "mbps">
 
-// The same as the backend: how long each direction is measured, the first and the largest piece, the pings.
+// The same as the backend: how long each direction is measured, the largest piece, the pings.
 const PHASE_MS = 4000
-const FIRST_CHUNK = 250_000
 const MAX_CHUNK = 8_000_000
 const PINGS = 10
+// Only here: how many pieces move at the same time, and the first piece, small so slow lines finish all of them soon.
+// The pods move one piece at a time, public servers refuse that many requests at once.
+const LANES = 16
+const FIRST_CHUNK = 100_000
 
 let random: Uint8Array<ArrayBuffer> | undefined
 
@@ -60,24 +63,28 @@ async function ping() {
 }
 
 /**
- * Mbit/s of one direction, passing the rate so far to live eight times a phase at most: each piece twice as big as
- * the one before while that took under 1/16 of the phase.
+ * Mbit/s of one direction, passing the rate so far to live eight times a phase at most. Several lanes move pieces at
+ * the same time, because a gateway limits how much of one request is on its way and a single one waits a round trip
+ * after every piece. In each lane a piece is twice as big as the one before while that took under 1/16 of the phase.
  */
 async function rate(direction: "down" | "up", live: (mbps: number) => void) {
   const start = performance.now()
   let moved = 0
   let told = start
   const mbps = () => (moved * 8) / ((performance.now() - start) / 1000) / 1e6
-  for (let n = FIRST_CHUNK; performance.now() - start < PHASE_MS;) {
-    const began = performance.now()
-    await transfer(direction, n)
-    moved += n
-    if (performance.now() - began < PHASE_MS / 16) n = Math.min(2 * n, MAX_CHUNK)
-    if (performance.now() - told >= PHASE_MS / 8) {
-      live(mbps())
-      told = performance.now()
+  const lane = async () => {
+    for (let n = FIRST_CHUNK; performance.now() - start < PHASE_MS;) {
+      const began = performance.now()
+      await transfer(direction, n)
+      moved += n
+      if (performance.now() - began < PHASE_MS / 16) n = Math.min(2 * n, MAX_CHUNK)
+      if (performance.now() - told >= PHASE_MS / 8) {
+        live(mbps())
+        told = performance.now()
+      }
     }
   }
+  await Promise.all(Array.from({ length: LANES }, lane))
   return mbps()
 }
 

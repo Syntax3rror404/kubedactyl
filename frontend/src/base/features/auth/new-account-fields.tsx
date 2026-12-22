@@ -1,29 +1,24 @@
+import { TextField } from "@/base/components/fields"
 import { UsernameField, UsernameHint } from "@/base/components/username-field"
 import { USERNAME_RULE } from "@/base/lib/validation"
-import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 
 /**
- * Username and display name of a new account (invite and first setup); error is the server's message for the
- * username, a fixed username was chosen by the administrator who sent the invite.
+ * Username and display name of a new account (invite and first setup; draft and set of the form); error is the
+ * server's message for the username, a fixed username was chosen by the administrator who sent the invite.
  */
 export function NewAccountFields({
-  username,
-  displayName,
-  onUsernameChange,
-  onDisplayNameChange,
+  draft,
+  set,
   error,
   fixedUsername,
   autoFocus,
   displayPlaceholder = "optional",
 }: {
-  username: string
-  displayName: string
-  onUsernameChange: (value: string) => void
-  onDisplayNameChange: (value: string) => void
+  draft: { username: string; displayName: string }
+  set: (key: "username" | "displayName", value: string) => void
   error?: string
   fixedUsername?: boolean
-  // Focuses the username, or the display name when the username is fixed.
+  /** Focuses the username, or the display name when the username is fixed. */
   autoFocus?: boolean
   displayPlaceholder?: string
 }) {
@@ -31,23 +26,21 @@ export function NewAccountFields({
     <>
       <div className="grid gap-4 sm:grid-cols-2">
         <UsernameField
-          value={username}
-          onChange={onUsernameChange}
+          value={draft.username}
+          onChange={(v) => set("username", v)}
           error={error}
           hint={null}
           readOnly={fixedUsername}
           autoFocus={autoFocus && !fixedUsername}
         />
-        <Field>
-          <FieldLabel htmlFor="display">Display name</FieldLabel>
-          <Input
-            id="display"
-            autoFocus={autoFocus && fixedUsername}
-            value={displayName}
-            onChange={(e) => onDisplayNameChange(e.target.value)}
-            placeholder={displayPlaceholder}
-          />
-        </Field>
+        <TextField
+          id="display"
+          label="Display name"
+          autoFocus={autoFocus && fixedUsername}
+          value={draft.displayName}
+          onChange={(v) => set("displayName", v)}
+          placeholder={displayPlaceholder}
+        />
       </div>
       <UsernameHint
         error={error}

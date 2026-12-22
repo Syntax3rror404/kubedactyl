@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -54,17 +54,19 @@ type rawEgg struct {
 			Entrypoint string `yaml:"entrypoint"`
 		} `yaml:"installation"`
 	} `yaml:"scripts"`
-	Variables []struct {
-		Name         string    `yaml:"name"`
-		Description  string    `yaml:"description"`
-		EnvVariable  string    `yaml:"env_variable"`
-		DefaultValue yaml.Node `yaml:"default_value"`
-		UserViewable bool      `yaml:"user_viewable"`
-		UserEditable bool      `yaml:"user_editable"`
-		Rules        yaml.Node `yaml:"rules"`
-		FieldType    string    `yaml:"field_type"`
-		Sort         *int      `yaml:"sort"`
-	} `yaml:"variables"`
+	Variables []rawVariable `yaml:"variables"`
+}
+
+type rawVariable struct {
+	Name         string    `yaml:"name"`
+	Description  string    `yaml:"description"`
+	EnvVariable  string    `yaml:"env_variable"`
+	DefaultValue yaml.Node `yaml:"default_value"`
+	UserViewable bool      `yaml:"user_viewable"`
+	UserEditable bool      `yaml:"user_editable"`
+	Rules        yaml.Node `yaml:"rules"`
+	FieldType    string    `yaml:"field_type"`
+	Sort         *int      `yaml:"sort"`
 }
 
 var supportedFormats = map[string]bool{
@@ -188,20 +190,16 @@ func StartupCommands(s *v1alpha1.EggSpec) []v1alpha1.StartupCommand {
 
 // parseVariables converts the variables, ordered by their sort field (file order otherwise).
 func parseVariables(raw *rawEgg) []v1alpha1.EggVariable {
-	type sortable struct {
-		v    v1alpha1.EggVariable
-		sort int
+	for i := range raw.Variables {
+		raw.Variables[i].Sort = cmp.Or(raw.Variables[i].Sort, &i)
 	}
-	var vars []sortable
-	for i, v := range raw.Variables {
+	slices.SortStableFunc(raw.Variables, func(a, b rawVariable) int { return cmp.Compare(*a.Sort, *b.Sort) })
+	out := make([]v1alpha1.EggVariable, 0, len(raw.Variables))
+	for _, v := range raw.Variables {
 		if v.EnvVariable == "" {
 			continue
 		}
-		order := i
-		if v.Sort != nil {
-			order = *v.Sort
-		}
-		vars = append(vars, sortable{v1alpha1.EggVariable{
+		out = append(out, v1alpha1.EggVariable{
 			Name:         v.Name,
 			Description:  strings.TrimSpace(strings.ReplaceAll(v.Description, "\r\n", "\n")),
 			EnvVariable:  v.EnvVariable,
@@ -210,12 +208,7 @@ func parseVariables(raw *rawEgg) []v1alpha1.EggVariable {
 			UserEditable: v.UserEditable,
 			Rules:        rulesString(&v.Rules),
 			FieldType:    cmp.Or(v.FieldType, "text"),
-		}, order})
-	}
-	sort.SliceStable(vars, func(i, j int) bool { return vars[i].sort < vars[j].sort })
-	out := make([]v1alpha1.EggVariable, 0, len(vars))
-	for _, v := range vars {
-		out = append(out, v.v)
+		})
 	}
 	return out
 }

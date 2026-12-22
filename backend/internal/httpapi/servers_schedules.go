@@ -60,10 +60,8 @@ func (a *API) scheduleList(gs *v1alpha1.GameServer) ScheduleList {
 //	@Success	200		{object}	ScheduleList
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/schedules [get]
-func (a *API) listSchedules(w http.ResponseWriter, r *http.Request) {
-	if gs, ok := a.loadServer(w, r); ok {
-		api.JSON(w, http.StatusOK, a.scheduleList(gs))
-	}
+func (a *API) listSchedules(w http.ResponseWriter, _ *http.Request, gs *v1alpha1.GameServer) {
+	api.JSON(w, http.StatusOK, a.scheduleList(gs))
 }
 
 // updateSchedules godoc
@@ -80,13 +78,9 @@ func (a *API) listSchedules(w http.ResponseWriter, r *http.Request) {
 //	@Failure		422		{object}	api.ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/schedules [put]
-func (a *API) updateSchedules(w http.ResponseWriter, r *http.Request) {
+func (a *API) updateSchedules(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req UpdateSchedulesRequest
 	if !a.Decode(w, r, &req) {
-		return
-	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
 		return
 	}
 	list, err := schedule.Validate(req.Items)
@@ -116,11 +110,7 @@ func (a *API) updateSchedules(w http.ResponseWriter, r *http.Request) {
 //	@Failure		409	{object}	api.ErrorResponse	"already running"
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/schedules/{schedule}/run [post]
-func (a *API) runSchedule(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) runSchedule(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	if err := a.Schedules.RunNow(r.Context(), gs, r.PathValue("schedule")); err != nil {
 		a.Fail(w, r, err)
 		return

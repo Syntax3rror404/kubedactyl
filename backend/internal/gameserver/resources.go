@@ -15,7 +15,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
-	"k8s.io/utils/ptr"
 
 	"app/api/v1alpha1"
 	"app/internal/tenancy"
@@ -51,7 +50,7 @@ func PVC(gs *v1alpha1.GameServer, opts Options) *corev1.PersistentVolumeClaim {
 		ObjectMeta: metav1.ObjectMeta{Name: PVCName(gs.Name), Namespace: gs.Namespace, Labels: labels(gs.Name, "data")},
 		Spec: corev1.PersistentVolumeClaimSpec{
 			AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
-			StorageClassName: ptr.To(cmp.Or(gs.Spec.StorageClass, opts.StorageClass)),
+			StorageClassName: new(cmp.Or(gs.Spec.StorageClass, opts.StorageClass)),
 			VolumeName:       gs.Annotations[AnnotationMovedVolume],
 			Resources: corev1.VolumeResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceStorage: mib(gs.Spec.Resources.DiskMiB)},
@@ -179,9 +178,9 @@ func LoadBalancerIPs(svc *corev1.Service) []string {
 // API server release the second family.
 func ipFamilyPolicy(ipv6 bool) *corev1.IPFamilyPolicy {
 	if ipv6 {
-		return ptr.To(corev1.IPFamilyPolicyPreferDualStack)
+		return new(corev1.IPFamilyPolicyPreferDualStack)
 	}
-	return ptr.To(corev1.IPFamilyPolicySingleStack)
+	return new(corev1.IPFamilyPolicySingleStack)
 }
 
 // sameNodeAsVolume keeps all pods that mount the data volume on one node, because the
@@ -231,7 +230,7 @@ func dataVolume(server string) corev1.Volume {
 // tmpVolume is a 100 MiB tmpfs at /tmp (the root file system is read-only).
 func tmpVolume() corev1.Volume {
 	return corev1.Volume{Name: "tmp", VolumeSource: corev1.VolumeSource{
-		EmptyDir: &corev1.EmptyDirVolumeSource{Medium: corev1.StorageMediumMemory, SizeLimit: ptr.To(mib(100))},
+		EmptyDir: &corev1.EmptyDirVolumeSource{Medium: corev1.StorageMediumMemory, SizeLimit: new(mib(100))},
 	}}
 }
 

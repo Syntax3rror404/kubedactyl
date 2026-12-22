@@ -3,22 +3,13 @@ import { LinkIcon, PlusIcon, UploadIcon } from "lucide-react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
 
+import { TextField } from "@/base/components/fields"
 import { FileDropzone } from "@/base/components/file-dropzone"
+import { DialogForm } from "@/base/components/form-dialog"
 import { useDraft } from "@/base/hooks/use-draft"
 import { failed } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Spinner } from "@/components/ui/spinner"
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useImportEgg } from "@/lib/queries"
 
@@ -55,19 +46,17 @@ function ImportForm({ onClose }: { onClose: () => void }) {
     onError: failed("import the egg"),
   })
   const ready = draft.tab === "file" ? !!draft.file : /^https?:\/\//.test(draft.url)
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (ready) mutation.mutate(draft.tab === "file" && draft.file ? { file: draft.file } : { url: draft.url })
-  }
-
   return (
-    <form onSubmit={submit} className="grid gap-4">
-      <DialogHeader>
-        <DialogTitle>Import egg</DialogTitle>
-        <DialogDescription>
-          JSON or YAML exports of Pterodactyl and Pelican panels. Importing an egg with an existing name updates it.
-        </DialogDescription>
-      </DialogHeader>
+    <DialogForm
+      title="Import egg"
+      description="JSON or YAML exports of Pterodactyl and Pelican panels. Importing an egg with an existing name updates it."
+      submit="Import"
+      icon={<UploadIcon />}
+      pending={mutation.isPending}
+      disabled={!ready}
+      onSubmit={() => mutation.mutate(draft.tab === "file" && draft.file ? { file: draft.file } : { url: draft.url })}
+      onClose={onClose}
+    >
       <Tabs value={draft.tab} onValueChange={(v) => set("tab", v)}>
         <TabsList className="w-full">
           <TabsTrigger value="file">
@@ -88,26 +77,17 @@ function ImportForm({ onClose }: { onClose: () => void }) {
             hint="Pterodactyl (PTDL) or Pelican (PLCN) egg, .json or .yaml"
           />
         </TabsContent>
-        <TabsContent value="url" className="space-y-2 pt-2">
-          <Label htmlFor="egg-url">Raw egg URL</Label>
-          <Input
+        <TabsContent value="url" className="pt-2">
+          <TextField
             id="egg-url"
+            label="Raw egg URL"
+            hint="The file is downloaded by the panel backend."
             placeholder="https://raw.githubusercontent.com/pelican-eggs/minecraft/main/java/paper/egg-paper.yaml"
             value={draft.url}
-            onChange={(e) => set("url", e.target.value)}
+            onChange={(v) => set("url", v)}
           />
-          <p className="text-xs text-muted-foreground">The file is downloaded by the panel backend.</p>
         </TabsContent>
       </Tabs>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!ready || mutation.isPending}>
-          {mutation.isPending && <Spinner />}
-          Import
-        </Button>
-      </DialogFooter>
-    </form>
+    </DialogForm>
   )
 }

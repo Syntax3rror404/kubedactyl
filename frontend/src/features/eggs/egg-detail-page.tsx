@@ -24,7 +24,6 @@ import { EggTabs } from "@/features/eggs/components/egg-tabs"
 import { UpdateUrlBadge } from "@/features/eggs/components/update-url-badge"
 import { useDeleteEgg, useEgg, useUpdateEggFromUrl } from "@/lib/queries"
 import type { Egg } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 /** /eggs/:egg (admins): the egg tabs plus edit, export, duplicate, update and delete. */
 export function EggDetailPage() {
@@ -86,11 +85,11 @@ function EggDetail({ egg }: { egg: Egg }) {
               </DropdownMenuContent>
             </DropdownMenu>
             <EggExportDialog name={name} />
-            <Link to={`/eggs/${name}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
+            <Link to={`/eggs/${name}/edit`} className={buttonVariants({ variant: "outline" })}>
               <PencilIcon />
               Edit
             </Link>
-            <Link to={`/servers/new?egg=${name}`} className={cn(buttonVariants())}>
+            <Link to={`/servers/new?egg=${name}`} className={buttonVariants()}>
               <PlusIcon />
               Create server
             </Link>

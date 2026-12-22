@@ -46,7 +46,7 @@ func NotFound(err error) error        { return httpError(http.StatusNotFound, er
 func Conflict(err error) error        { return httpError(http.StatusConflict, err) }
 func TooManyRequests(err error) error { return httpError(http.StatusTooManyRequests, err) }
 
-// fieldError is an error of one form field; the frontend shows it next to the field.
+// FieldError is an error of one form field; the frontend shows it next to the field.
 func FieldError(status int, field string, err error) error {
 	return &statusError{status: status, err: err, fields: map[string]string{field: err.Error()}}
 }
@@ -118,5 +118,6 @@ var domainErrors = []struct {
 	{users.ErrInvalidInvite, http.StatusNotFound},
 	{users.ErrManaged, http.StatusConflict},
 	{users.ErrNoPassword, http.StatusConflict},
+	{users.ErrNoToken, http.StatusNotFound},
 	{users.ErrTokenLimit, http.StatusConflict},
 }

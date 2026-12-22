@@ -90,9 +90,8 @@ func (a *API) updatePassword(w http.ResponseWriter, r *http.Request) {
 	// Counted like a sign-in, so a stolen session cannot guess the current password without end.
 	now := time.Now()
 	key := "password|" + user.Name
-	if ok, wait := a.Limiter.Take(key, now); !ok {
-		retryAfter(w, wait)
-		a.Fail(w, r, TooManyRequests(errTooManyAttempts))
+	if err := a.countAttempt(w, key, now); err != nil {
+		a.Fail(w, r, err)
 		return
 	}
 	if err := a.Users.UpdatePassword(r.Context(), user, req.Current, req.New, req.RevokeTokens); err != nil {
@@ -198,20 +197,8 @@ func (a *API) deleteToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	patch := client.MergeFromWithOptions(user.DeepCopy(), client.MergeFromWithOptimisticLock{})
-	kept := user.Spec.Tokens[:0]
-	for _, t := range user.Spec.Tokens {
-		if t.ID != r.PathValue("id") {
-			kept = append(kept, t)
-		}
-	}
-	if len(kept) == len(user.Spec.Tokens) {
-		a.Fail(w, r, NotFound(errors.New("token not found")))
-		return
-	}
-	user.Spec.Tokens = kept
-	err := a.Client.Patch(r.Context(), user, patch)
-	a.Done(w, r, err, "API token revoked", "id", r.PathValue("id"))
+	id := r.PathValue("id")
+	a.Done(w, r, a.Users.DeleteToken(r.Context(), user, id), "API token revoked", "id", id)
 }
 
 // currentUser reads the caller's user uncached: the token list is replaced as a whole, so a

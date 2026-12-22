@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { refresh, refreshAll, useApiMutation, type MutationCallbacks } from "@/base/lib/queries/mutation"
-import { api } from "@/lib/api"
+import { api, serverFiles } from "@/lib/api"
 import { keys } from "@/lib/queries/keys"
 import { refreshJobs } from "@/lib/queries/servers"
 import type { ServerJob } from "@/lib/types"
@@ -24,7 +24,7 @@ export const useDeleteBackup = (server: string, cb?: MutationCallbacks<void, str
     (backup) => api.backups.delete(server, backup),
     (qc) => {
       refresh(qc, keys.backups(server))
-      refreshAll(qc, keys.allFiles(server))
+      refreshAll(qc, keys.allFiles(serverFiles(server)))
     },
     cb,
   )

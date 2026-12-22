@@ -42,11 +42,7 @@ type CreateBackupRequest struct {
 //	@Success		200		{object}	BackupList
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/backups [get]
-func (a *API) listBackups(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) listBackups(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	entries, err := a.Files.Manager.ListBackups(r.Context(), files.RefOf(gs))
 	if err != nil {
 		a.Fail(w, r, err)
@@ -54,10 +50,8 @@ func (a *API) listBackups(w http.ResponseWriter, r *http.Request) {
 	}
 	out := BackupList{Items: []Backup{}}
 	for _, e := range entries {
-		out.Items = append(
-			out.Items,
-			Backup{Name: e.Name, Size: e.Size, CreatedAt: e.ModifiedAt, Path: files.BackupPath(e.Name)},
-		)
+		backup := Backup{Name: e.Name, Size: e.Size, CreatedAt: e.ModifiedAt, Path: files.BackupPath(e.Name)}
+		out.Items = append(out.Items, backup)
 	}
 	api.JSON(w, http.StatusOK, out)
 }
@@ -76,23 +70,16 @@ func (a *API) listBackups(w http.ResponseWriter, r *http.Request) {
 //	@Failure		409		{object}	api.ErrorResponse	"a backup or restore is running"
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/backups [post]
-func (a *API) createBackup(w http.ResponseWriter, r *http.Request) {
+func (a *API) createBackup(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req CreateBackupRequest
 	if !a.DecodeOptional(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
 	job, err := a.Files.StartBackup(files.RefOf(gs), req.Label, time.Now().In(a.Schedules.Location))
-	if err != nil {
-		a.Fail(w, r, err)
-		return
+	if err == nil {
+		a.Hub.Daemon(gs.Name, "Creating backup "+job.Label+"...")
 	}
-	a.Hub.Daemon(gs.Name, "Creating backup "+job.Label+"...")
-	a.Audit(r, "backup started", "server", gs.Name, "backup", job.Label)
-	api.JSON(w, http.StatusAccepted, job)
+	a.jobStarted(w, r, job, err, "backup started", "server", gs.Name, "backup", job.Label)
 }
 
 // restoreBackup godoc
@@ -108,11 +95,7 @@ func (a *API) createBackup(w http.ResponseWriter, r *http.Request) {
 //	@Failure		409		{object}	api.ErrorResponse	"server running or job in progress"
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/backups/{backup}/restore [post]
-func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	// Uncached: a server started a moment ago must count as running.
 	cur := &v1alpha1.GameServer{}
 	if err := a.Reader.Get(r.Context(), client.ObjectKeyFromObject(gs), cur); err != nil {
@@ -125,13 +108,10 @@ func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PathValue("backup")
 	job, err := a.Files.StartRestore(files.RefOf(gs), name)
-	if err != nil {
-		a.Fail(w, r, err)
-		return
+	if err == nil {
+		a.Hub.Daemon(gs.Name, "Restoring backup "+name+"...")
 	}
-	a.Hub.Daemon(gs.Name, "Restoring backup "+name+"...")
-	a.Audit(r, "backup restore started", "server", gs.Name, "backup", name)
-	api.JSON(w, http.StatusAccepted, job)
+	a.jobStarted(w, r, job, err, "backup restore started", "server", gs.Name, "backup", name)
 }
 
 // deleteBackup godoc
@@ -143,11 +123,7 @@ func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request) {
 //	@Success	204
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/backups/{backup} [delete]
-func (a *API) deleteBackup(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) deleteBackup(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	name := r.PathValue("backup")
 	err := a.Files.DeleteBackup(r.Context(), files.RefOf(gs), name)
 	a.Done(w, r, err, "backup deleted", "server", gs.Name, "backup", name)

@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 )
 
@@ -34,12 +35,7 @@ func ParseProxies(v string) (Proxies, error) {
 
 // trusts reports whether ip is one of the proxies.
 func (p Proxies) trusts(ip netip.Addr) bool {
-	for _, prefix := range p {
-		if prefix.Contains(ip) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(p, func(prefix netip.Prefix) bool { return prefix.Contains(ip) })
 }
 
 // ClientIP is the IP of the client: the peer, or, when the peer is a trusted proxy, the last address in
@@ -72,9 +68,8 @@ func (p Proxies) forwardedFor(header string) (netip.Addr, bool) {
 	if header == "" {
 		return netip.Addr{}, false
 	}
-	items := strings.Split(header, ",")
-	for i := len(items) - 1; i >= 0; i-- {
-		ip, err := netip.ParseAddr(strings.TrimSpace(items[i]))
+	for i, item := range slices.Backward(strings.Split(header, ",")) {
+		ip, err := netip.ParseAddr(strings.TrimSpace(item))
 		if err != nil {
 			return netip.Addr{}, false
 		}

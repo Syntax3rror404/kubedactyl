@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"app/api/v1alpha1"
 	"app/base/api"
 	"app/internal/files"
 )
@@ -41,10 +42,8 @@ const filesStartWait = 45 * time.Second
 //	@Success		200		{object}	FilesSession
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/files/session [get]
-func (a *API) getFilesSession(w http.ResponseWriter, r *http.Request) {
-	if gs, ok := a.loadServer(w, r); ok {
-		api.JSON(w, http.StatusOK, sessionOf(a.Files.PodState(r.Context(), files.RefOf(gs))))
-	}
+func (a *API) getFilesSession(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
+	api.JSON(w, http.StatusOK, sessionOf(a.Files.PodState(r.Context(), files.RefOf(gs))))
 }
 
 // openFilesSession godoc
@@ -57,27 +56,14 @@ func (a *API) getFilesSession(w http.ResponseWriter, r *http.Request) {
 //	@Success		200		{object}	FilesSession
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/files/session [post]
-func (a *API) openFilesSession(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	a.Files.Activity.Touch(files.RefOf(gs))
-	st := a.Files.PodState(r.Context(), files.RefOf(gs))
-	if !st.Ready {
-		a.Trigger(gs.Namespace, gs.Name)
-	}
-	api.JSON(w, http.StatusOK, sessionOf(st))
+func (a *API) openFilesSession(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
+	api.JSON(w, http.StatusOK, sessionOf(a.Files.Open(r.Context(), files.RefOf(gs))))
 }
 
 // requireFilesPod runs before every file operation: it counts as activity and waits
 // (up to filesStartWait) until the file container is ready.
 func (a *API) requireFilesPod(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gs, ok := a.loadServer(w, r)
-		if !ok {
-			return
-		}
+	return a.forServer(func(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 		ctx, cancel := context.WithTimeout(r.Context(), filesStartWait)
 		defer cancel()
 		err := a.Files.EnsurePod(ctx, files.RefOf(gs))

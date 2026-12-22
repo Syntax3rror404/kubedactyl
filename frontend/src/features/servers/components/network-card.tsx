@@ -1,12 +1,8 @@
 import { useSettings } from "@/base/lib/queries"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { IPv6Field, PoolField, TrafficPolicyField } from "@/features/servers/components/placement-fields"
-import { PortEditor } from "@/features/servers/components/port-editor"
-import { NO_LOAD_BALANCER, poolValue, type SettingsCardProps } from "@/features/servers/lib/settings-draft"
-import { serverAddress, serverIPs } from "@/lib/format"
-import { usePools } from "@/lib/queries"
+import { FieldGroup } from "@/components/ui/field"
+import { NetworkFields, PoolField } from "@/features/servers/components/placement-fields"
+import { poolValue, type SettingsCardProps } from "@/features/servers/lib/settings-draft"
 
 /**
  * Settings page: the load balancer pool (or none); administrators also set the ports, fixed IPs,
@@ -14,82 +10,32 @@ import { usePools } from "@/lib/queries"
  */
 export function NetworkCard({ server, draft, onChange, errors, isAdmin }: SettingsCardProps & { isAdmin: boolean }) {
   const settings = useSettings().data
-  const pools = usePools(isAdmin)
-  const address = serverIPs(server).join(", ") || undefined
-  const saved = poolValue(server)
-  const clusterOnly = draft.pool === NO_LOAD_BALANCER
   if (!isAdmin && !settings?.loadBalancerPools?.length && !settings?.allowClusterIP) return null
-  const poolField = (
-    <PoolField
-      value={draft.pool}
-      options={settings?.loadBalancerPools ?? []}
-      defaultName={settings?.defaultLoadBalancerPool}
-      allowClusterIP={settings?.allowClusterIP}
-      // A fixed IP belongs to the previous pool.
-      onChange={(pool) => onChange(pool === saved ? { pool } : { pool, lbIP: "" })}
-      pools={pools.data?.items}
-      hint={
-        draft.pool !== saved
-          ? "The server gets a new address from this pool when you save."
-          : "Moving the server to another pool changes its address."
-      }
-    />
-  )
   return (
     <Card>
       <CardHeader>
         <CardTitle>Network</CardTitle>
         <CardDescription>
-          {isAdmin
-            ? "Ports are published as TCP and UDP. The first one is SERVER_PORT."
-            : "The pool your server's address comes from."}
+          {isAdmin ? "Every port is published as TCP and UDP." : "The pool your server's address comes from."}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {isAdmin ? (
-          <FieldGroup>
-            <Field data-invalid={draft.ports.length === 0 || !!errors.ports}>
-              <FieldLabel htmlFor="ports">Ports</FieldLabel>
-              <PortEditor id="ports" ports={draft.ports} onChange={(ports) => onChange({ ports })} />
-              {draft.ports.length === 0 && <FieldError>At least one port is required.</FieldError>}
-              <FieldError>{errors.ports}</FieldError>
-            </Field>
-            {poolField}
-            {!clusterOnly && (
-              <>
-                <Field data-invalid={!!errors.loadBalancerIP}>
-                  <FieldLabel htmlFor="ip">Fixed load balancer IP</FieldLabel>
-                  <Input
-                    id="ip"
-                    value={draft.lbIP}
-                    onChange={(e) => onChange({ lbIP: e.target.value })}
-                    placeholder={address ?? "automatic"}
-                  />
-                  <FieldDescription>
-                    Current address: {address ?? "pending"}
-                    {settings?.externalDomain &&
-                      address &&
-                      `, users see ${serverAddress(server, settings.externalDomain)}`}
-                  </FieldDescription>
-                  <FieldError>{errors.loadBalancerIP}</FieldError>
-                </Field>
-                <TrafficPolicyField
-                  value={draft.trafficPolicy}
-                  onChange={(trafficPolicy) => onChange({ trafficPolicy })}
-                />
-              </>
-            )}
-            <IPv6Field
-              checked={draft.ipv6}
-              fixedIPs={draft.lbIP}
-              addresses={server.spec.ipv6 ? server.status?.addresses : undefined}
-              unavailable={pools.data?.ipv6Missing}
-              onChange={(ipv6, lbIP) => onChange({ ipv6, lbIP })}
+        <FieldGroup>
+          {isAdmin ? (
+            <NetworkFields draft={draft} onChange={onChange} errors={errors} server={server} />
+          ) : (
+            <PoolField
+              value={draft.pool}
+              onChange={(pool) => onChange({ pool })}
+              isAdmin={false}
+              hint={
+                draft.pool !== poolValue(server)
+                  ? "The server gets a new address from this pool when you save."
+                  : "Moving the server to another pool changes its address."
+              }
             />
-          </FieldGroup>
-        ) : (
-          <FieldGroup>{poolField}</FieldGroup>
-        )}
+          )}
+        </FieldGroup>
       </CardContent>
     </Card>
   )

@@ -9,7 +9,6 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ServerForm } from "@/features/servers/components/server-form"
 import { useSharedServerFields } from "@/features/servers/hooks/use-shared-server-fields"
 import { useEggs } from "@/lib/queries"
-import { cn } from "@/lib/utils"
 
 /** /servers/new (admins): create a server from an egg. */
 export function ServerNewPage() {
@@ -33,7 +32,7 @@ export function ServerNewPage() {
             title="Import an egg first"
             description="Servers are created from eggs (Pterodactyl / Pelican templates)."
           >
-            <Link to="/eggs" className={cn(buttonVariants())}>
+            <Link to="/eggs" className={buttonVariants()}>
               Go to eggs
             </Link>
           </EmptyState>

@@ -4,6 +4,7 @@ import { RocketIcon, ShieldCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { appName, envPrefix, setupNext } from "@/app/config"
+import { FormField } from "@/base/components/fields"
 import { AuthShell } from "@/base/features/auth/auth-shell"
 import { NewAccountFields } from "@/base/features/auth/new-account-fields"
 import { NewPasswordFields } from "@/base/features/auth/new-password-fields"
@@ -13,7 +14,7 @@ import { useRunSetup, useSetupStatus } from "@/base/lib/queries"
 import { fieldErrors, newPasswordReady } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FieldError, FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -71,51 +72,30 @@ export function SetupPage() {
         <form onSubmit={submit}>
           <FieldGroup>
             {(!linkToken || errors.token) && (
-              <Field data-invalid={!!errors.token}>
-                <FieldLabel htmlFor="token">Setup token</FieldLabel>
-                <Input
-                  id="token"
-                  autoFocus
-                  value={draft.token}
-                  onChange={(e) => set("token", e.target.value)}
-                  className="font-mono"
-                  aria-invalid={!!errors.token}
-                />
-                {errors.token ? (
-                  <FieldError>{errors.token}</FieldError>
-                ) : (
-                  <FieldDescription>
-                    Part of the setup link in the panel log, or {envPrefix}_SETUP_TOKEN.
-                  </FieldDescription>
+              <FormField
+                id="token"
+                label="Setup token"
+                error={errors.token}
+                hint={`Part of the setup link in the panel log, or ${envPrefix}_SETUP_TOKEN.`}
+              >
+                {(control) => (
+                  <Input
+                    {...control}
+                    autoFocus
+                    value={draft.token}
+                    onChange={(e) => set("token", e.target.value)}
+                    className="font-mono"
+                  />
                 )}
-              </Field>
+              </FormField>
             )}
-            <NewAccountFields
-              username={draft.username}
-              displayName={draft.displayName}
-              onUsernameChange={(v) => set("username", v)}
-              onDisplayNameChange={(v) => set("displayName", v)}
-              error={errors.username}
-              displayPlaceholder="Administrator"
-            />
-            <NewPasswordFields
-              password={draft.password}
-              confirm={draft.confirm}
-              onPasswordChange={(v) => set("password", v)}
-              onConfirmChange={(v) => set("confirm", v)}
-              error={errors.password}
-              autoFocus={!!linkToken}
-            />
+            <NewAccountFields draft={draft} set={set} error={errors.username} displayPlaceholder="Administrator" />
+            <NewPasswordFields draft={draft} set={set} error={errors.password} autoFocus={!!linkToken} />
             {errors.form && <FieldError>{errors.form}</FieldError>}
             <Button
               type="submit"
               className="w-full"
-              disabled={
-                setupAdmin.isPending ||
-                !draft.username ||
-                !draft.token.trim() ||
-                !newPasswordReady(draft.password, draft.confirm)
-              }
+              disabled={setupAdmin.isPending || !draft.username || !draft.token.trim() || !newPasswordReady(draft)}
             >
               {setupAdmin.isPending ? <Spinner /> : <ShieldCheckIcon />}
               Create administrator

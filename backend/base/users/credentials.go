@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -20,6 +21,7 @@ const MaxTokens = 50
 var (
 	// ErrDisabled means the account cannot sign in: it is disabled or being deleted, or its owner is.
 	ErrDisabled   = errors.New("this account is disabled")
+	ErrNoToken    = errors.New("token not found")
 	ErrTokenLimit = fmt.Errorf("you have the most API tokens you may have (%d), revoke one first", MaxTokens)
 )
 
@@ -49,6 +51,18 @@ func (s *Store) AddToken(ctx context.Context, u *v1alpha1.User, t v1alpha1.APITo
 	}
 	return s.change(ctx, u, false, func(spec *v1alpha1.UserSpec) error {
 		spec.Tokens = append(spec.Tokens, t)
+		return nil
+	})
+}
+
+// DeleteToken revokes the API token id of the account (ErrNoToken when it has none).
+func (s *Store) DeleteToken(ctx context.Context, u *v1alpha1.User, id string) error {
+	return s.change(ctx, u, false, func(spec *v1alpha1.UserSpec) error {
+		n := len(spec.Tokens)
+		spec.Tokens = slices.DeleteFunc(spec.Tokens, func(t v1alpha1.APIToken) bool { return t.ID == id })
+		if len(spec.Tokens) == n {
+			return ErrNoToken
+		}
 		return nil
 	})
 }
@@ -89,13 +103,15 @@ func (s *Store) UpdatePasswordHash(ctx context.Context, u *v1alpha1.User, passwo
 	if err != nil {
 		return err
 	}
-	patch := client.MergeFromWithOptions(u.DeepCopy(), client.MergeFromWithOptimisticLock{})
-	u.Spec.PasswordHash = hash
+	err = s.change(ctx, u, false, func(spec *v1alpha1.UserSpec) error {
+		spec.PasswordHash = hash
+		return nil
+	})
 	// A concurrent change wins: the hash is replaced at a later sign-in.
-	if err := s.Client.Patch(ctx, u, patch); !apierrors.IsConflict(err) {
-		return err
+	if apierrors.IsConflict(err) {
+		return nil
 	}
-	return nil
+	return err
 }
 
 // EndSessions ends every session of the user (a new session epoch). API tokens stay valid. Like every change, it

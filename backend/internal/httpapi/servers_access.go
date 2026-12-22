@@ -77,11 +77,7 @@ var errNoAccess = errors.New("the owner has not shared this with you")
 // only when check finds nothing wrong.
 func (a *API) serverGuard(check func(p *api.Principal, gs *v1alpha1.GameServer) error) api.Middleware {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			gs, ok := a.loadServer(w, r)
-			if !ok {
-				return
-			}
+		return a.forServer(func(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 			if err := check(api.PrincipalOf(r), gs); err != nil {
 				a.Fail(w, r, err)
 				return

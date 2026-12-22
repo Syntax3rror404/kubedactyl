@@ -5,9 +5,8 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { failed } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { DangerRow } from "@/features/servers/components/danger-zone"
-import { OwnerSelect } from "@/features/servers/components/owner-select"
+import { OwnerField } from "@/features/servers/components/owner-field"
 import { serverName, serverOwner } from "@/lib/format"
 import { useTransferServer } from "@/lib/queries"
 import type { GameServer } from "@/lib/types"
@@ -41,22 +40,19 @@ export function TransferServer({ server }: { server: GameServer }) {
           </Button>
         }
         title={`Transfer ${serverName(server)}?`}
-        description="The server and its data move to the new owner. The current owner loses access; the address stays."
+        description={`The server and its data move to the new owner. ${owner ?? "The current owner"} loses access; the address stays.`}
         confirmLabel="Transfer"
         disabled={!target || transfer.isPending}
         onConfirm={() => transfer.mutate(target)}
       >
-        <Field>
-          <FieldLabel htmlFor="transfer-owner">New owner</FieldLabel>
-          <OwnerSelect
-            id="transfer-owner"
-            value={target}
-            onChange={setTarget}
-            exclude={owner}
-            placeholder="Choose a user"
-          />
-          {owner && <FieldDescription>Current owner: {owner}</FieldDescription>}
-        </Field>
+        <OwnerField
+          id="transfer-owner"
+          label="New owner"
+          value={target}
+          onChange={setTarget}
+          exclude={owner}
+          placeholder="Choose a user"
+        />
       </ConfirmDialog>
     </DangerRow>
   )

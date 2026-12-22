@@ -1,4 +1,5 @@
-import { BRAND_FROM, BRAND_TO, brandIcon } from "@/app/config"
+import { BRAND_FROM, brandIcon } from "@/app/config"
+import { brandGradient } from "@/base/lib/brand"
 import { useBranding } from "@/base/lib/queries"
 import { cn } from "@/lib/utils"
 
@@ -18,7 +19,7 @@ export function BrandMark({ className, iconClassName }: { className?: string; ic
         className,
       )}
       style={{
-        backgroundImage: `linear-gradient(to bottom right, ${BRAND_FROM}, ${BRAND_TO})`,
+        ...brandGradient("bottom right"),
         boxShadow: `0 4px 6px -1px ${BRAND_FROM}33`,
       }}
     >

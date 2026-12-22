@@ -6,23 +6,15 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { ReorderButtons } from "@/features/eggs/components/editor/named-list"
 import { VariableEditor } from "@/features/eggs/components/editor/variable-editor"
-import { move, patchAt, removeAt, type FieldErrors, type SpecChange } from "@/features/eggs/lib/egg-draft"
-import type { EggSpec, EggVariable } from "@/lib/types"
+import { move, patchAt, removeAt, type SectionProps } from "@/features/eggs/lib/egg-draft"
+import type { EggVariable } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 /**
  * Egg variables: order, names, defaults, permissions and validation rules. One opens at a time; those with errors
  * are open until closed.
  */
-export function VariablesSection({
-  spec,
-  onChange,
-  errors,
-}: {
-  spec: EggSpec
-  onChange: SpecChange
-  errors: FieldErrors
-}) {
+export function VariablesSection({ spec, onChange, errors }: SectionProps) {
   const vars = spec.variables ?? []
   // The variable the user opened or closed last; the others are open while they have errors.
   const [toggled, setToggled] = useState<{ index: number; open: boolean } | null>(null)

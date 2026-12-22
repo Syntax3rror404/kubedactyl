@@ -13,6 +13,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"app/api/v1alpha1"
@@ -36,18 +37,8 @@ var (
 func (o *Ops) Transfer(
 	ctx context.Context, gs *v1alpha1.GameServer, owner, namespace string,
 ) (*v1alpha1.GameServer, error) {
-	if gs.Namespace == namespace {
-		return nil, ErrSameOwner
-	}
-	if err := Stopped(gs); err != nil {
+	if err := o.CheckTransfer(gs, namespace); err != nil {
 		return nil, err
-	}
-	// A migration that has not finished still uses a second claim and volume of the server.
-	if m := gs.Status.Migration; gameserver.Migrating(gs) || (m != nil && m.Step != v1alpha1.MigrationFailed) {
-		return nil, ErrMigrating
-	}
-	if o.filesBusy(gs) {
-		return nil, ErrFilesBusy
 	}
 	// 1. Retain
 	pv, err := o.retainVolume(ctx, gs)
@@ -68,25 +59,38 @@ func (o *Ops) Transfer(
 	if err := o.Client.Create(ctx, moved); err != nil {
 		return nil, fmt.Errorf("volume %s is kept, creating the server failed: %w", pv, err)
 	}
+	o.Trigger(moved.Namespace, moved.Name)
 	return moved, nil
+}
+
+// CheckTransfer returns why the server cannot move to the namespace now, nil when it can.
+func (o *Ops) CheckTransfer(gs *v1alpha1.GameServer, namespace string) error {
+	if gs.Namespace == namespace {
+		return ErrSameOwner
+	}
+	if err := Stopped(gs); err != nil {
+		return err
+	}
+	// A migration that has not finished still uses a second claim and volume of the server.
+	if m := gs.Status.Migration; gameserver.Migrating(gs) || (m != nil && m.Step != v1alpha1.MigrationFailed) {
+		return ErrMigrating
+	}
+	if o.filesBusy(gs) {
+		return ErrFilesBusy
+	}
+	return nil
 }
 
 // retainVolume returns the server's persistent volume after making sure it survives its claim.
 func (o *Ops) retainVolume(ctx context.Context, gs *v1alpha1.GameServer) (string, error) {
-	pvc := &corev1.PersistentVolumeClaim{}
-	if err := o.Reader.Get(
-		ctx, client.ObjectKey{Namespace: gs.Namespace, Name: gameserver.PVCName(gs.Name)}, pvc,
-	); err != nil {
-		if apierrors.IsNotFound(err) {
-			return "", ErrNoVolume
-		}
-		return "", err
-	}
-	if pvc.Spec.VolumeName == "" || pvc.Status.Phase != corev1.ClaimBound {
+	pv, err := kube.BoundVolume(ctx, o.Reader, gs.Namespace, gameserver.PVCName(gs.Name))
+	if apierrors.IsNotFound(err) || errors.Is(err, kube.ErrNotBound) {
 		return "", ErrNoVolume
 	}
-	err := kube.SetReclaimPolicy(ctx, o.Reader, o.Client, pvc.Spec.VolumeName, corev1.PersistentVolumeReclaimRetain)
-	return pvc.Spec.VolumeName, err
+	if err != nil {
+		return "", err
+	}
+	return pv, kube.SetReclaimPolicy(ctx, o.Reader, o.Client, pv, corev1.PersistentVolumeReclaimRetain)
 }
 
 // transferred is the server object for the new owner: same name and spec, the load balancer
@@ -125,7 +129,8 @@ func (o *Ops) removeKeepingVolume(ctx context.Context, gs *v1alpha1.GameServer) 
 	if err := o.Client.Delete(ctx, gs); client.IgnoreNotFound(err) != nil {
 		return err
 	}
-	deadline := time.Now().Add(transferWait)
+	ctx, cancel := context.WithTimeout(ctx, transferWait)
+	defer cancel()
 	for _, old := range []struct {
 		what string
 		obj  client.Object
@@ -138,29 +143,21 @@ func (o *Ops) removeKeepingVolume(ctx context.Context, gs *v1alpha1.GameServer) 
 		},
 		{"service", &corev1.Service{}, client.ObjectKeyFromObject(gs)},
 	} {
-		if err := o.waitGone(ctx, old.key, old.obj, deadline); err != nil {
+		if err := o.waitGone(ctx, old.key, old.obj); err != nil {
 			return fmt.Errorf("the old %s of %s: %w", old.what, gs.Name, err)
 		}
 	}
 	return nil
 }
 
-// waitGone polls until the object does not exist any more.
-func (o *Ops) waitGone(ctx context.Context, key client.ObjectKey, obj client.Object, deadline time.Time) error {
-	for {
+// waitGone polls until the object does not exist any more, at most until the context ends.
+func (o *Ops) waitGone(ctx context.Context, key client.ObjectKey, obj client.Object) error {
+	err := wait.PollUntilContextCancel(ctx, transferPoll, true, func(ctx context.Context) (bool, error) {
 		err := o.Reader.Get(ctx, key, obj)
-		switch {
-		case apierrors.IsNotFound(err):
-			return nil
-		case err != nil:
-			return err
-		case time.Now().After(deadline):
-			return errors.New("was not removed in time")
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(transferPoll):
-		}
+		return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
+	})
+	if wait.Interrupted(err) {
+		return errors.New("was not removed in time")
 	}
+	return err
 }

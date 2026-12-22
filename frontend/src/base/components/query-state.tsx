@@ -80,13 +80,18 @@ export function EmptyState({
   )
 }
 
-/** Placeholder cards in the grid layout of the list pages. */
+/** The grid of the cards on a list page. */
+export function CardGrid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">{children}</div>
+}
+
+/** Placeholder cards in that grid while the list loads. */
 export function SkeletonGrid({ count = 3, className = "h-44" }: { count?: number; className?: string }) {
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+    <CardGrid>
       {Array.from({ length: count }).map((_, i) => (
         <Skeleton key={i} className={cn("rounded-2xl", className)} />
       ))}
-    </div>
+    </CardGrid>
   )
 }

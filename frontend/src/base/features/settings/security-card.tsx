@@ -1,7 +1,8 @@
 import { Fragment, type ComponentType } from "react"
 import { ShieldIcon } from "lucide-react"
 
-import { NumberField, SettingsCard, SwitchField } from "@/base/features/settings/settings-card"
+import { NumberField, SwitchField } from "@/base/components/fields"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { FieldGroup, FieldLegend, FieldSeparator, FieldSet } from "@/components/ui/field"
 

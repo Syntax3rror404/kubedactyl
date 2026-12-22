@@ -3,8 +3,6 @@ package serverctl
 import (
 	"context"
 
-	"sigs.k8s.io/controller-runtime/pkg/client"
-
 	"app/api/v1alpha1"
 	"app/internal/gameserver"
 )
@@ -26,13 +24,12 @@ func (o *Ops) Migrate(ctx context.Context, gs *v1alpha1.GameServer, storageClass
 	case o.filesBusy(gs):
 		return ErrFilesBusy
 	}
-	patch := client.MergeFrom(gs.DeepCopy())
-	gs.Spec.StorageClass = storageClass
-	gs.Spec.State = v1alpha1.PowerStopped
-	if start {
-		gs.Spec.State = v1alpha1.PowerRunning
-	}
-	return o.Client.Patch(ctx, gs, patch)
+	return o.save(ctx, gs, func() {
+		gs.Spec.StorageClass, gs.Spec.State = storageClass, v1alpha1.PowerStopped
+		if start {
+			gs.Spec.State = v1alpha1.PowerRunning
+		}
+	})
 }
 
 // CancelMigration names the storage class of the current volume again, which ends a migration
@@ -44,7 +41,7 @@ func (o *Ops) CancelMigration(ctx context.Context, gs *v1alpha1.GameServer) erro
 	if m := gs.Status.Migration; m != nil && m.Step == v1alpha1.MigrationSwitching {
 		return ErrSwitching
 	}
-	patch := client.MergeFrom(gs.DeepCopy())
-	gs.Spec.StorageClass, gs.Spec.State = gs.Status.StorageClass, v1alpha1.PowerStopped
-	return o.Client.Patch(ctx, gs, patch)
+	return o.save(ctx, gs, func() {
+		gs.Spec.StorageClass, gs.Spec.State = gs.Status.StorageClass, v1alpha1.PowerStopped
+	})
 }

@@ -21,4 +21,11 @@ export const baseKeys = {
   upgrade: ["upgrade"] as const,
   versions: ["versions"] as const,
   speedtest: ["speedtest"] as const,
+  /** Group of the listings and contents behind a files path (the session keys are separate); see refreshAll. */
+  allFiles: (path: string) => ["files", path] as const,
+  files: (path: string, dir: string) => ["files", path, "list", dir] as const,
+  fileContent: (path: string, file: string) => ["files", path, "content", file] as const,
+  filesOpen: (path: string) => ["files-session", path, "open"] as const,
+  filesSession: (path: string) => ["files-session", path, "state"] as const,
+  filesPodState: (path: string) => ["files-session", path, "pod"] as const,
 }

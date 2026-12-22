@@ -51,3 +51,9 @@ export const refreshes =
   (...queryKeys: QueryKey[]) =>
   (qc: QueryClient) =>
     refresh(qc, ...queryKeys)
+
+/** The same for groups: `useApiMutation(fn, refreshesAll(keys.allFiles(server)))`. */
+export const refreshesAll =
+  (...groups: QueryKey[]) =>
+  (qc: QueryClient) =>
+    refreshAll(qc, ...groups)

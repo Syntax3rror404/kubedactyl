@@ -124,11 +124,13 @@ func TestRunnerRun(t *testing.T) {
 	log := testutil.Logger()
 	triggered := 0
 	r := &Runner{
-		Client:   c,
-		Reader:   c,
-		Ops:      &serverctl.Ops{Client: c, Hub: console.NewHub(nil, log), Namespace: testutil.Namespace},
+		Client: c,
+		Reader: c,
+		Ops: &serverctl.Ops{
+			Client: c, Hub: console.NewHub(nil, log), Namespace: testutil.Namespace,
+			Trigger: func(string, string) { triggered++ },
+		},
 		Hub:      console.NewHub(nil, log),
-		Trigger:  func(string, string) { triggered++ },
 		Location: time.UTC,
 		Log:      log,
 	}
@@ -219,7 +221,6 @@ func TestStoppingTasks(t *testing.T) {
 		Reader:   c,
 		Ops:      &serverctl.Ops{Client: c, Hub: console.NewHub(nil, log)},
 		Hub:      console.NewHub(nil, log),
-		Trigger:  func(string, string) {},
 		Location: time.UTC,
 		Log:      log,
 	}
@@ -268,8 +269,7 @@ func TestRunnerRunLocked(t *testing.T) {
 			log := testutil.Logger()
 			r := &Runner{
 				Client: c, Reader: c, Hub: console.NewHub(nil, log), Location: time.UTC, Log: log,
-				Ops:     &serverctl.Ops{Client: c, Hub: console.NewHub(nil, log)},
-				Trigger: func(string, string) {},
+				Ops: &serverctl.Ops{Client: c, Hub: console.NewHub(nil, log)},
 			}
 			ref := types.NamespacedName{Namespace: gs.Namespace, Name: gs.Name}
 			stop := []v1alpha1.ScheduleTask{{Action: "stop"}}

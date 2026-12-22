@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"app/api/v1alpha1"
 	"app/base/api"
 	"app/base/checks"
 	"app/internal/diagnostics"
@@ -28,13 +29,9 @@ type ServerDiagnostics struct {
 //	@Failure		404		{object}	api.ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/diagnostics [get]
-func (a *API) getServerDiagnostics(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) getServerDiagnostics(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	list := a.Diagnostics.Run(r.Context(), diagnostics.Input{
-		Server: gs, Domain: a.externalDomain(w, r), ShowAddresses: api.PrincipalOf(r).Admin(),
+		Server: gs, Domain: a.externalDomain(r.Context()), ShowAddresses: api.PrincipalOf(r).Admin(),
 	})
 	api.JSON(w, http.StatusOK, ServerDiagnostics{Checks: list, CheckedAt: time.Now()})
 }

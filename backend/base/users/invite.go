@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -147,8 +146,8 @@ func (s *Store) ListInvites(ctx context.Context, by *v1alpha1.User) ([]v1alpha1.
 		return nil, err
 	}
 	list.Items = slices.DeleteFunc(list.Items, func(i v1alpha1.Invite) bool { return !s.managesInvite(by, &i) })
-	sort.Slice(list.Items, func(i, j int) bool {
-		return list.Items[j].CreationTimestamp.Before(&list.Items[i].CreationTimestamp)
+	slices.SortFunc(list.Items, func(a, b v1alpha1.Invite) int {
+		return b.CreationTimestamp.Compare(a.CreationTimestamp.Time)
 	})
 	return list.Items, nil
 }

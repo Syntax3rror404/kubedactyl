@@ -1,8 +1,8 @@
 import { ArrowRightIcon, GlobeIcon } from "lucide-react"
 
-import { SettingsCard, SettingsField } from "@/base/features/settings/settings-card"
+import { TextField } from "@/base/components/fields"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
-import { Input } from "@/components/ui/input"
 import { useServers } from "@/lib/queries"
 
 /** External domain that users see instead of the load balancer IP. */
@@ -18,21 +18,15 @@ export function AddressCard({ draft, onChange, errors }: SettingsCardProps) {
       description="Users see this domain instead of the load balancer IP. Administrators still see the IP."
       contentClassName="space-y-4"
     >
-      <SettingsField
+      <TextField
         id="domain"
         label="External domain"
         hint="Must point to the IPs of the enabled pools. Empty shows the IP."
+        placeholder="play.example.com"
+        value={draft.externalDomain}
+        onChange={(externalDomain) => onChange({ externalDomain })}
         error={errors.externalDomain}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            value={draft.externalDomain}
-            onChange={(e) => onChange({ externalDomain: e.target.value })}
-            placeholder="play.example.com"
-          />
-        )}
-      </SettingsField>
+      />
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm tabular-nums">
         <span className={shown ? "text-muted-foreground line-through" : undefined}>{ip}:25565</span>
         {shown && (

@@ -8,7 +8,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 
 	"app/api/v1alpha1"
 	"app/internal/gameserver"
@@ -24,7 +23,7 @@ func TestForeignFilesPod(t *testing.T) {
 		Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
 	}
 	owner := metav1.OwnerReference{
-		APIVersion: v1alpha1.GroupVersion.String(), Kind: "GameServer", Name: "srv", UID: "1", Controller: ptr.To(true),
+		APIVersion: v1alpha1.GroupVersion.String(), Kind: "GameServer", Name: "srv", UID: "1", Controller: new(true),
 	}
 	for name, refs := range map[string][]metav1.OwnerReference{
 		"no owner":       nil,

@@ -1,7 +1,8 @@
 import { RefreshCwIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { QueryState } from "@/base/components/query-state"
+import { CardGrid, QueryState } from "@/base/components/query-state"
+import { SectionHeading } from "@/base/components/section-heading"
 import { SpeedtestSection } from "@/base/features/speedtest/speedtest-section"
 import { PageHeader } from "@/base/layout/page-header"
 import { formatRelativeTime, plural } from "@/base/lib/format"
@@ -58,12 +59,12 @@ export function ClusterPage() {
           <>
             <ClusterSummary totals={data.totals} />
             <section className="space-y-4">
-              <h2 className="text-lg font-semibold tracking-tight">Nodes</h2>
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <SectionHeading>Nodes</SectionHeading>
+              <CardGrid>
                 {data.nodes.map((n) => (
                   <NodeCard key={n.name} node={n} />
                 ))}
-              </div>
+              </CardGrid>
             </section>
           </>
         )}
@@ -72,7 +73,7 @@ export function ClusterPage() {
       <SpeedtestSection />
 
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold tracking-tight">Access</h2>
+        <SectionHeading>Access</SectionHeading>
         <QueryState query={identity}>
           {(id) => (
             <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">

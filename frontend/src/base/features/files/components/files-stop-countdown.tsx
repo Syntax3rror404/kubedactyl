@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
 import { TimerIcon } from "lucide-react"
 
-import type { FilesSession } from "@/lib/types"
+import type { FilesSession } from "@/base/lib/types"
 
 /**
- * How long the running file container stays without further file operations. The server
+ * How long the running file container stays without further file operations. The panel
  * sends the remaining seconds with every session poll; the countdown runs locally in between.
  */
 export function FilesStopCountdown({ session, updatedAt }: { session?: FilesSession; updatedAt: number }) {

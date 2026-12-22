@@ -16,7 +16,6 @@ import { EggTabs } from "@/features/eggs/components/egg-tabs"
 import { installedAs, repositoryName } from "@/features/eggs/lib/library"
 import { useEggs, useImportEgg, useLibraryEgg } from "@/lib/queries"
 import type { LibraryEggContent } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 /** /eggs/library/egg?repository=…&path=… (admins): an egg of the library before it is installed. */
 export function LibraryEggPage() {
@@ -59,7 +58,7 @@ function LibraryEggDetail({ content: { egg, spec: s } }: { content: LibraryEggCo
               <Label htmlFor="auto-update">Update automatically</Label>
             </div>
             {installed && (
-              <Link to={`/eggs/${installed.metadata.name}`} className={cn(buttonVariants({ variant: "outline" }))}>
+              <Link to={`/eggs/${installed.metadata.name}`} className={buttonVariants({ variant: "outline" })}>
                 Open installed egg
               </Link>
             )}

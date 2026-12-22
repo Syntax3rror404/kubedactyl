@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 
+	"app/api/v1alpha1"
 	"app/base/api"
 	"app/internal/files"
 )
@@ -21,10 +22,8 @@ type JobList struct {
 //	@Success	200		{object}	JobList
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/jobs [get]
-func (a *API) listJobs(w http.ResponseWriter, r *http.Request) {
-	if gs, ok := a.loadServer(w, r); ok {
-		api.JSON(w, http.StatusOK, JobList{Items: a.Files.Jobs(files.RefOf(gs))})
-	}
+func (a *API) listJobs(w http.ResponseWriter, _ *http.Request, gs *v1alpha1.GameServer) {
+	api.JSON(w, http.StatusOK, JobList{Items: a.Files.Jobs(files.RefOf(gs))})
 }
 
 // cancelJob godoc
@@ -38,11 +37,20 @@ func (a *API) listJobs(w http.ResponseWriter, r *http.Request) {
 //	@Success		204
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/jobs/{job}/cancel [post]
-func (a *API) cancelJob(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) cancelJob(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	err := a.Files.Cancel(r.Context(), files.RefOf(gs), r.PathValue("job"))
 	a.Done(w, r, err, "job cancelled", "server", gs.Name, "job", r.PathValue("job"))
+}
+
+// jobStarted ends a handler that starts a background job: err through Fail, or 202 Accepted with the job once Audit
+// has logged msg.
+func (a *API) jobStarted(
+	w http.ResponseWriter, r *http.Request, job files.Job, err error, msg string, args ...any,
+) {
+	if err != nil {
+		a.Fail(w, r, err)
+		return
+	}
+	a.Audit(r, msg, args...)
+	api.JSON(w, http.StatusAccepted, job)
 }

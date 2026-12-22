@@ -1,7 +1,9 @@
 import { ScaleIcon } from "lucide-react"
 
+import { FormField } from "@/base/components/fields"
 import { Markdown } from "@/base/components/markdown"
-import { SettingsCard, SettingsField } from "@/base/features/settings/settings-card"
+import { GroupLabel } from "@/base/components/section-heading"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import { tooLong, type SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { legalDocs, legalTitles, type LegalDoc } from "@/base/lib/format"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -34,7 +36,7 @@ export function LegalCard({ draft, onChange, errors }: SettingsCardProps) {
           const text = draft[d]
           return (
             <TabsContent key={d} value={d} className="mt-4 grid gap-4 lg:grid-cols-2">
-              <SettingsField
+              <FormField
                 id={d}
                 label={legalTitles[d]}
                 hint={`${text.length} / ${MAX_LEGAL} characters`}
@@ -50,9 +52,9 @@ export function LegalCard({ draft, onChange, errors }: SettingsCardProps) {
                     onChange={(e) => onChange({ [d]: e.target.value })}
                   />
                 )}
-              </SettingsField>
+              </FormField>
               <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="mb-2 text-xs font-medium text-muted-foreground uppercase">Preview</p>
+                <GroupLabel className="mb-2">Preview</GroupLabel>
                 {text.trim() ? (
                   <Markdown>{text}</Markdown>
                 ) : (

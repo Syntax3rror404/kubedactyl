@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { ClockIcon, CpuIcon, HardDriveIcon, MemoryStickIcon } from "lucide-react"
 
+import { GroupLabel } from "@/base/components/section-heading"
 import { UsageBar } from "@/base/components/usage-bar"
 import { formatBytes, formatDuration } from "@/base/lib/format"
 import { type Sample, useSamples } from "@/features/servers/hooks/use-samples"
@@ -85,10 +86,10 @@ function StatTile({
 }) {
   return (
     <div className="rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase [&_svg]:size-3.5">
+      <GroupLabel className="flex items-center gap-2 [&_svg]:size-3.5">
         {icon}
         {label}
-      </div>
+      </GroupLabel>
       <div className="mt-2 flex items-baseline gap-2">
         <span className="text-2xl font-semibold tabular-nums">{value}</span>
         {limit && <span className="text-xs text-muted-foreground">{limit}</span>}

@@ -8,6 +8,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"app/api/v1alpha1"
@@ -94,29 +95,33 @@ func (s *Service) PodState(ctx context.Context, ref Ref) PodState {
 	return st
 }
 
-// EnsurePod marks the files as used, asks the controller for the pod and waits until it is
-// ready (at most the context deadline).
-func (s *Service) EnsurePod(ctx context.Context, ref Ref) error {
+// Open marks the files as used and, unless the pod is ready, asks the controller for it. It returns the pod's state.
+func (s *Service) Open(ctx context.Context, ref Ref) PodState {
 	s.Activity.Touch(ref)
-	switch st := s.PodState(ctx, ref); {
+	st := s.PodState(ctx, ref)
+	if !st.Ready {
+		s.Trigger(ref.Namespace, ref.Name)
+	}
+	return st
+}
+
+// EnsurePod opens the files and waits until the pod is ready (at most the context deadline).
+func (s *Service) EnsurePod(ctx context.Context, ref Ref) error {
+	switch st := s.Open(ctx, ref); {
 	case st.foreign:
 		return ErrForeignPod
 	case st.Ready:
 		return nil
 	}
-	s.Trigger(ref.Namespace, ref.Name)
-	for {
-		select {
-		case <-ctx.Done():
-			return ErrStarting
-		case <-time.After(500 * time.Millisecond):
-		}
+	err := wait.PollUntilContextCancel(ctx, 500*time.Millisecond, false, func(ctx context.Context) (bool, error) {
 		// Waiting counts as activity, the operation after it too.
 		s.Activity.Touch(ref)
-		if s.PodState(ctx, ref).Ready {
-			return nil
-		}
+		return s.PodState(ctx, ref).Ready, nil
+	})
+	if err != nil {
+		return ErrStarting
 	}
+	return nil
 }
 
 // Forget drops the jobs and the file activity of a server (after it was deleted).

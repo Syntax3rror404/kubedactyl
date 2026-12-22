@@ -53,9 +53,8 @@ type OIDCSignIn struct {
 //	@Success		200	{object}	OIDCSignIn
 //	@Router			/auth/oidc [get]
 func (a *API) getOIDCSignIn(w http.ResponseWriter, r *http.Request) {
-	spec, err := a.Settings.Current(r.Context())
-	if err != nil {
-		a.Fail(w, r, err)
+	spec, ok := a.currentSettings(w, r)
+	if !ok {
 		return
 	}
 	JSON(w, http.StatusOK, OIDCSignIn{Enabled: spec.OIDC.Enabled, Name: cmp.Or(spec.OIDC.Name, "SSO")})

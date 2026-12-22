@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	k8svalidation "k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -40,7 +39,7 @@ func SubusersPerUser(spec v1alpha1.PanelSettingsSpec) int {
 
 // Defaults fills in the subuser limit.
 func (Settings) Defaults(spec *v1alpha1.PanelSettingsSpec) {
-	spec.SubusersPerUser = cmp.Or(spec.SubusersPerUser, ptr.To[int32](DefaultSubusersPerUser))
+	spec.SubusersPerUser = cmp.Or(spec.SubusersPerUser, new(int32(DefaultSubusersPerUser)))
 }
 
 // Apply does nothing: the fields of Kubedactyl are read when they are needed.
@@ -63,9 +62,7 @@ func (s Settings) Validate(ctx context.Context, spec v1alpha1.PanelSettingsSpec)
 	errs := validation.Errors{}
 	spec.ExternalDomain = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(spec.ExternalDomain)), ".")
 	if spec.ExternalDomain != "" {
-		if msgs := k8svalidation.IsDNS1123Subdomain(spec.ExternalDomain); len(msgs) > 0 {
-			errs["externalDomain"] = "not a valid host name: " + msgs[0]
-		}
+		errs.DNSSubdomain("externalDomain", spec.ExternalDomain)
 	}
 	spec.ServerNotice = strings.TrimSpace(spec.ServerNotice)
 	if n := len([]rune(spec.ServerNotice)); n > maxNoticeLength {

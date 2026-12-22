@@ -9,7 +9,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -85,7 +84,7 @@ func (r *Reconciler) followInstall(gs *v1alpha1.GameServer, pod *corev1.Pod) (re
 	if done, code, _ := terminated(pod); done {
 		// The exit code only shows in the UI: many egg scripts end with an error after a good install.
 		gs.Status.InstalledRevision = gs.Spec.InstallRevision
-		gs.Status.InstallExitCode = ptr.To(code)
+		gs.Status.InstallExitCode = new(code)
 		r.setPhase(gs, v1alpha1.PhaseOffline, "")
 		r.Hub.Daemon(gs.Name, fmt.Sprintf("Installation process completed (exit code %d).", code))
 		// The install pod goes once the log stream delivered the last lines (cleanupInstall).

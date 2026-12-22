@@ -23,9 +23,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { DRAG_TYPE, draggedNames, isArchive, isEditable, isFileDrag, joinPath } from "@/features/servers/lib/files"
-import { languageFor } from "@/features/servers/lib/languages"
-import type { FileEntry } from "@/lib/types"
+import { DRAG_TYPE, draggedNames, isArchive, isEditable, isFileDrag, joinPath } from "@/base/features/files/lib/files"
+import { languageFor } from "@/base/features/files/lib/languages"
+import type { FileEntry } from "@/base/lib/types"
 import { cn } from "@/lib/utils"
 
 export interface FileActions {

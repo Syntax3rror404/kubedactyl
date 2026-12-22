@@ -17,6 +17,7 @@ import (
 	"helm.sh/helm/v4/pkg/registry"
 
 	"app/app"
+	"app/base/kube"
 )
 
 // CheckInterval is how often the registry is asked for new chart versions.
@@ -69,17 +70,10 @@ type Checker struct {
 
 // Start asks the registry at once and then every CheckInterval until the panel stops.
 func (c *Checker) Start(ctx context.Context) error {
-	c.Refresh()
-	t := time.NewTicker(CheckInterval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-t.C:
-			c.Refresh()
-		}
-	}
+	return kube.Every(CheckInterval, c.Log, "checking for panel updates", func(context.Context) error {
+		c.Refresh()
+		return nil
+	})(ctx)
 }
 
 // Last returns the result of the last check.

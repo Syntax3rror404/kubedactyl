@@ -21,9 +21,9 @@ type Limiter struct {
 // usernames must not fill the memory).
 const DefaultMaxKeys = 10000
 
-// NewLimiter allows max failures per key within window.
-func NewLimiter(max int, window time.Duration) *Limiter {
-	return &Limiter{max: max, window: window, maxKeys: DefaultMaxKeys, failures: map[string][]time.Time{}}
+// NewLimiter allows limit failures per key within window.
+func NewLimiter(limit int, window time.Duration) *Limiter {
+	return &Limiter{max: limit, window: window, maxKeys: DefaultMaxKeys, failures: map[string][]time.Time{}}
 }
 
 func (l *Limiter) recent(key string, now time.Time) []time.Time {

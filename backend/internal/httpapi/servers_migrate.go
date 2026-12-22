@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 
+	"app/api/v1alpha1"
 	"app/base/api"
 	"app/base/validation"
 	"app/internal/appsettings"
@@ -39,13 +40,9 @@ func (req MigrateRequest) Validate() error {
 //	@Failure		422		{object}	api.ErrorResponse	"the storage class is not enabled"
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/migrate [post]
-func (a *API) migrateServer(w http.ResponseWriter, r *http.Request) {
+func (a *API) migrateServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req MigrateRequest
 	if !a.Decode(w, r, &req) {
-		return
-	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
 		return
 	}
 	set, err := a.Settings.Current(r.Context())
@@ -61,7 +58,6 @@ func (a *API) migrateServer(w http.ResponseWriter, r *http.Request) {
 	}
 	a.Audit(r, "server storage migration started", "server", gs.Name, "from", gs.Status.StorageClass,
 		"to", req.StorageClass)
-	a.Trigger(gs.Namespace, gs.Name)
 	api.JSON(w, http.StatusOK, gs)
 }
 
@@ -77,16 +73,11 @@ func (a *API) migrateServer(w http.ResponseWriter, r *http.Request) {
 //	@Failure		409		{object}	api.ErrorResponse	"no migration is running or it is switching already"
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/migrate/cancel [post]
-func (a *API) cancelMigration(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) cancelMigration(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	if err := a.Ops.CancelMigration(r.Context(), gs); err != nil {
 		a.Fail(w, r, err)
 		return
 	}
 	a.Audit(r, "server storage migration cancelled", "server", gs.Name)
-	a.Trigger(gs.Namespace, gs.Name)
 	api.JSON(w, http.StatusOK, gs)
 }

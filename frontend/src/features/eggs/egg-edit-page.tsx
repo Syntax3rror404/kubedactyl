@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { InfoIcon, SaveIcon } from "lucide-react"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import { toast } from "sonner"
 
 import { Callout } from "@/base/components/callout"
 import { QueryState } from "@/base/components/query-state"
 import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
+import { UnsavedGuard } from "@/base/components/unsaved-guard"
 import { useDraft } from "@/base/hooks/use-draft"
 import { PageHeader } from "@/base/layout/page-header"
 import { plural } from "@/base/lib/format"
@@ -19,11 +20,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import { EggSection } from "@/features/eggs/components/editor/egg-section"
-import { UnsavedGuard } from "@/features/eggs/components/editor/unsaved-guard"
 import { errorCount, firstErrorSection, sections, type SectionId } from "@/features/eggs/lib/egg-draft"
 import { useEgg, useServers, useUpdateEgg } from "@/lib/queries"
 import type { Egg } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 /** /eggs/:egg/edit (admins): the egg editor as tabs. */
 export function EggEditPage() {
@@ -39,15 +38,14 @@ export function EggEditPage() {
 
 function EggEditor({ egg }: { egg: Egg }) {
   const name = egg.metadata.name
-  const navigate = useNavigate()
   const servers = useServers().data?.filter((s) => s.spec.eggRef === name).length ?? 0
-  const { draft, setDraft, dirty } = useDraft(egg.spec)
+  const { draft, patch, dirty } = useDraft(egg.spec)
   const [tab, setTab] = useState<SectionId>("config")
-  const [done, setDone] = useState(false)
+  const [saved, setSaved] = useState("")
 
   const save = useUpdateEgg(name, {
     onSuccess: (e) => {
-      setDone(true)
+      setSaved(`/eggs/${name}`)
       toast.success(`Egg “${e.spec.displayName}” saved`)
     },
     onError: (err) => {
@@ -57,21 +55,17 @@ function EggEditor({ egg }: { egg: Egg }) {
     },
   })
   const errors = fieldErrors(save.error)
-  // Leave only after the guard saw the saved state.
-  useEffect(() => {
-    if (done) navigate(`/eggs/${name}`)
-  }, [done, name, navigate])
 
   return (
     <div className="space-y-6">
-      <UnsavedGuard when={dirty && !done} />
+      <UnsavedGuard when={dirty} leaveTo={saved} />
       <PageHeader
         icon={<EggIcon name={draft.displayName} icon={draft.icon} className="size-14 rounded-xl" />}
         title={`Edit ${egg.spec.displayName}`}
         description="Changes apply at the next start, the install script at the next reinstall."
         actions={
           <>
-            <Link to={`/eggs/${name}`} className={cn(buttonVariants({ variant: "ghost" }))}>
+            <Link to={`/eggs/${name}`} className={buttonVariants({ variant: "ghost" })}>
               Cancel
             </Link>
             <Button disabled={!dirty || save.isPending} onClick={() => save.mutate(draft)}>
@@ -113,8 +107,8 @@ function EggEditor({ egg }: { egg: Egg }) {
                 <EggSection
                   id={s.id}
                   spec={draft}
-                  onChange={(patch, reindexed) => {
-                    setDraft((d) => ({ ...d, ...patch }))
+                  onChange={(changes, reindexed) => {
+                    patch(changes)
                     if (reindexed) save.reset()
                   }}
                   errors={errors}

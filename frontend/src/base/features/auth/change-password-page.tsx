@@ -1,14 +1,12 @@
 import { Navigate, useNavigate } from "react-router"
 import { KeyRoundIcon, LogOutIcon } from "lucide-react"
-import { toast } from "sonner"
 
-import { PasswordField } from "@/base/components/unveil-password"
+import { PasswordField } from "@/base/components/fields"
 import { AuthShell } from "@/base/features/auth/auth-shell"
 import { NewPasswordFields } from "@/base/features/auth/new-password-fields"
 import { useAuth } from "@/base/hooks/use-auth"
-import { useDraft } from "@/base/hooks/use-draft"
-import { useLogout, useUpdatePassword } from "@/base/lib/queries"
-import { fieldErrors, newPasswordReady } from "@/base/lib/validation"
+import { usePasswordForm } from "@/base/hooks/use-password-form"
+import { useLogout } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldError, FieldGroup } from "@/components/ui/field"
@@ -18,23 +16,10 @@ import { Spinner } from "@/components/ui/spinner"
 export function ChangePasswordPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { draft, set } = useDraft({ current: "", password: "", confirm: "" })
-  // Changing the password ends every session; the user signs in with the new one.
-  const change = useUpdatePassword({
-    onSuccess: () => {
-      toast.success("Password changed", { description: "Sign in with your new password." })
-      navigate("/login", { replace: true })
-    },
-  })
+  const { draft, set, errors, pending, ready, submit } = usePasswordForm(false)
   const logout = useLogout({ onSettled: () => navigate("/login", { replace: true }) })
-  const errors = fieldErrors(change.error)
 
   if (!user.mustChangePassword) return <Navigate to="/" replace />
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    change.mutate({ current: draft.current, next: draft.password, revokeTokens: false })
-  }
 
   return (
     <AuthShell title="New password">
@@ -56,21 +41,10 @@ export function ChangePasswordPage() {
               onChange={(v) => set("current", v)}
               error={errors.current}
             />
-            <NewPasswordFields
-              password={draft.password}
-              confirm={draft.confirm}
-              onPasswordChange={(v) => set("password", v)}
-              onConfirmChange={(v) => set("confirm", v)}
-              error={errors.new}
-              label="New password"
-            />
+            <NewPasswordFields draft={draft} set={set} error={errors.new} label="New password" />
             {errors.form && <FieldError>{errors.form}</FieldError>}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={change.isPending || !draft.current || !newPasswordReady(draft.password, draft.confirm)}
-            >
-              {change.isPending ? <Spinner /> : <KeyRoundIcon />}
+            <Button type="submit" className="w-full" disabled={!ready}>
+              {pending ? <Spinner /> : <KeyRoundIcon />}
               Save password
             </Button>
             <Button type="button" variant="ghost" className="w-full" onClick={() => logout.mutate()}>

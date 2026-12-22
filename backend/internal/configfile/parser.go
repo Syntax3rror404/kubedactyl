@@ -116,7 +116,7 @@ func (p *fileParser) lookup(r Replacement) string {
 	}
 	huntPath := configMatchRegex.ReplaceAllString(configMatchRegex.FindString(r.Value), "$1")
 	var path []string
-	for _, v := range strings.Split(huntPath, ".") {
+	for v := range strings.SplitSeq(huntPath, ".") {
 		path = append(path, strcase.ToSnake(v))
 	}
 	var cfg map[string]any

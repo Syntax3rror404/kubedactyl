@@ -1,13 +1,13 @@
 import { FileCogIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react"
 
+import { SelectInput } from "@/base/components/fields"
 import { Button } from "@/components/ui/button"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { patchAt, removeAt, type FieldErrors } from "@/features/eggs/lib/egg-draft"
 import type { ConfigFile, ConfigReplace } from "@/lib/types"
 
-const parsers = ["properties", "yaml", "json", "ini", "xml", "file"]
+const parsers = ["properties", "yaml", "json", "ini", "xml", "file"].map((p) => ({ value: p, label: p }))
 const valueTypes = [
   { value: "string", label: "Text" },
   { value: "number", label: "Number" },
@@ -47,18 +47,14 @@ export function ConfigFilesEditor({
                 placeholder="server.properties"
                 aria-invalid={!!errors[p + "file"]}
               />
-              <Select value={f.parser} onValueChange={(parser) => parser && setFile(i, { parser })}>
-                <SelectTrigger size="sm" className="w-32" aria-label="Parser">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {parsers.map((x) => (
-                    <SelectItem key={x} value={x}>
-                      {x}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SelectInput
+                size="sm"
+                className="w-32"
+                aria-label="Parser"
+                items={parsers}
+                value={f.parser}
+                onChange={(parser) => setFile(i, { parser })}
+              />
               <Button
                 type="button"
                 size="icon-sm"
@@ -107,22 +103,14 @@ export function ConfigFilesEditor({
                         onChange={(e) => setRow(k, { replaceWith: e.target.value })}
                         placeholder="{{server.build.default.port}}"
                       />
-                      <Select
+                      <SelectInput
+                        size="sm"
+                        aria-label="Type"
+                        aria-invalid={typeError ? true : undefined}
                         items={valueTypes}
                         value={r.valueType || "string"}
-                        onValueChange={(v) => v && setRow(k, { valueType: v === "string" ? "" : v })}
-                      >
-                        <SelectTrigger size="sm" className="w-full" aria-label="Type" aria-invalid={!!typeError}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {valueTypes.map((t) => (
-                            <SelectItem key={t.value} value={t.value}>
-                              {t.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onChange={(v) => setRow(k, { valueType: v === "string" ? "" : v })}
+                      />
                       <Input
                         aria-label="Only if"
                         className="h-8 font-mono text-xs"

@@ -15,6 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"app/api/v1alpha1"
+	"app/base/guard"
 	"app/internal/console"
 	"app/internal/files"
 	"app/internal/serverctl"
@@ -30,7 +31,6 @@ type Runner struct {
 	// Files creates backups (task action "backup").
 	Files    *files.Service
 	Hub      *console.Hub
-	Trigger  func(namespace, server string)
 	Location *time.Location
 	Log      *slog.Logger
 
@@ -175,10 +175,10 @@ func (r *Runner) start(ref types.NamespacedName, s v1alpha1.Schedule) bool {
 	if !r.lock(k) {
 		return false
 	}
-	go func() {
+	guard.Go(r.Log, func() {
 		defer r.unlock(k)
 		r.run(context.Background(), ref, s)
-	}()
+	})
 	return true
 }
 
@@ -227,9 +227,7 @@ func (r *Runner) runTask(ctx context.Context, gs *v1alpha1.GameServer, t v1alpha
 	case "backup":
 		return r.backup(ctx, gs, t.Payload)
 	}
-	err := r.Ops.Power(ctx, gs, t.Action)
-	r.Trigger(gs.Namespace, gs.Name)
-	return err
+	return r.Ops.Power(ctx, gs, t.Action)
 }
 
 // record stores the result of a run in the server status.

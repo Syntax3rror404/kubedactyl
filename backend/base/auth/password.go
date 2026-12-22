@@ -3,7 +3,6 @@
 package auth
 
 import (
-	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
@@ -54,10 +53,7 @@ func HashPassword(password string) (string, error) {
 	if len(password) > MaxPasswordLength {
 		return "", fmt.Errorf("password must be at most %d characters", MaxPasswordLength)
 	}
-	salt := make([]byte, saltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
+	salt := randomBytes(saltLen)
 	key := idKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	b64 := base64.RawStdEncoding
 	return fmt.Sprintf(

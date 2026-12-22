@@ -82,27 +82,19 @@ function AccountForm({ token, invite }: { token: string; invite: InviteDetails }
           <FieldGroup>
             {!invite.reset && (
               <NewAccountFields
-                username={draft.username}
-                displayName={draft.displayName}
-                onUsernameChange={(v) => set("username", v)}
-                onDisplayNameChange={(v) => set("displayName", v)}
+                draft={draft}
+                set={set}
                 error={errors.username}
                 fixedUsername={!!invite.username}
                 autoFocus
               />
             )}
-            <NewPasswordFields
-              password={draft.password}
-              confirm={draft.confirm}
-              onPasswordChange={(v) => set("password", v)}
-              onConfirmChange={(v) => set("confirm", v)}
-              error={errors.password}
-            />
+            <NewPasswordFields draft={draft} set={set} error={errors.password} />
             {errors.form && <FieldError>{errors.form}</FieldError>}
             <Button
               type="submit"
               className="w-full"
-              disabled={accept.isPending || !draft.username || !newPasswordReady(draft.password, draft.confirm)}
+              disabled={accept.isPending || !draft.username || !newPasswordReady(draft)}
             >
               {accept.isPending ? <Spinner /> : invite.reset ? <KeyRoundIcon /> : <UserPlusIcon />}
               {invite.reset ? "Set password" : "Create account"}

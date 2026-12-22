@@ -5,7 +5,7 @@ import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { EmptyState, QueryState } from "@/base/components/query-state"
-import { useRetained } from "@/base/hooks/use-retained"
+import { FilesSessionGate } from "@/base/features/files/components/files-session-gate"
 import { formatBytes, formatDateTime, formatRelativeTime, plural } from "@/base/lib/format"
 import { failed } from "@/base/lib/queries"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { FilesSessionGate } from "@/features/servers/components/files-session-gate"
 import { JobProgressList } from "@/features/servers/components/job-progress-list"
 import { useFileContainer } from "@/features/servers/hooks/use-file-container"
 import type { ServerContext } from "@/features/servers/server-layout"
@@ -22,17 +21,16 @@ import { urls } from "@/lib/api"
 import { phaseOf, stoppedPhases } from "@/lib/format"
 import { useBackups, useCreateBackup, useDeleteBackup, useRestoreBackup } from "@/lib/queries"
 import type { Backup } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 /** /servers/:server/backups: tar.gz archives of all server files in the .backups folder of the volume. */
 export function BackupsPage() {
   const { server } = useOutletContext<ServerContext>()
   const name = server.metadata.name
-  const { files, ready, jobs } = useFileContainer(name)
-  const backups = useBackups(name, ready)
+  const { files, jobs } = useFileContainer(name)
+  const backups = useBackups(name, files.ready)
   const [label, setLabel] = useState("")
   const [dialog, setDialog] = useState<{ kind: "restore" | "delete"; backup: Backup } | null>(null)
-  const target = useRetained(dialog)?.backup.name
+  const target = dialog?.backup.name
 
   const busy = jobs.data?.some((j) => j.state === "running" && (j.kind === "backup" || j.kind === "restore"))
   const stopped = stoppedPhases.includes(phaseOf(server))
@@ -134,7 +132,7 @@ export function BackupsPage() {
                             href={urls.fileDownload(name, b.path)}
                             download
                             title="Download"
-                            className={cn(buttonVariants({ size: "icon-sm", variant: "ghost" }))}
+                            className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
                           >
                             <DownloadIcon />
                           </a>

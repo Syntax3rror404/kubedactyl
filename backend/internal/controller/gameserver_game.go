@@ -9,7 +9,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -249,7 +248,7 @@ func (r *Reconciler) handleExit(
 ) (reconcile.Result, error) {
 	// A pod that is being deleted was stopped on purpose (kill, reinstall), not crashed.
 	stopRequested := gs.Status.StopRequestedAt != nil || pod.DeletionTimestamp != nil
-	gs.Status.LastExitCode = ptr.To(code)
+	gs.Status.LastExitCode = new(code)
 	if pod.DeletionTimestamp == nil {
 		patch := client.MergeFrom(pod.DeepCopy())
 		metav1.SetMetaDataAnnotation(&pod.ObjectMeta, gameserver.AnnotationExitHandled, "true")

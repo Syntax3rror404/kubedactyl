@@ -3,12 +3,14 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -52,12 +54,7 @@ func (f *Flags) Bind(namespaceUsage string) {
 }
 
 // EnvOr is the environment variable key, or fallback when it is empty.
-func EnvOr(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
-}
+func EnvOr(key, fallback string) string { return cmp.Or(os.Getenv(key), fallback) }
 
 // Fatal logs the error and ends the process.
 func Fatal(log *slog.Logger, msg string, err error) {
@@ -127,10 +124,8 @@ var ignoredMessages = []string{
 }
 
 func (h quietHandler) Handle(ctx context.Context, r slog.Record) error {
-	for _, m := range ignoredMessages {
-		if strings.Contains(r.Message, m) {
-			return nil
-		}
+	if slices.ContainsFunc(ignoredMessages, func(m string) bool { return strings.Contains(r.Message, m) }) {
+		return nil
 	}
 	return h.Handler.Handle(ctx, r)
 }

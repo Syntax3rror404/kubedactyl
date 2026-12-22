@@ -3982,6 +3982,16 @@ const docTemplate = `{
                     "description": "+optional\n+kubebuilder:validation:MaxLength=20000",
                     "type": "string"
                 },
+                "secretsSet": {
+                    "description": "SecretsSet names the app's secrets that are stored (administrators only).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "smtpPassword"
+                    ]
+                },
                 "serverNotice": {
                     "description": "ServerNotice is shown to users every time they open one of their servers (plain text).\n+optional\n+kubebuilder:validation:MaxLength=2000",
                     "type": "string"
@@ -4208,6 +4218,13 @@ const docTemplate = `{
                 "privacyPolicy": {
                     "description": "+optional\n+kubebuilder:validation:MaxLength=20000",
                     "type": "string"
+                },
+                "secrets": {
+                    "description": "Secrets replaces the app's secrets named here (empty removes one); those left out keep theirs.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
                 },
                 "serverNotice": {
                     "description": "ServerNotice is shown to users every time they open one of their servers (plain text).\n+optional\n+kubebuilder:validation:MaxLength=2000",

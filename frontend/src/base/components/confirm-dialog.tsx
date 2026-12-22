@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react"
+import { useState, type ReactElement, type ReactNode } from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 
 import {
@@ -13,25 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 
-/**
- * The confirmation before an action. Either opened by its `trigger` (a button) or controlled
- * with `open`/`onOpenChange`; then the page keeps one dialog state for all its dialogs.
- * `children` adds content between the text and the buttons (e.g. "type the name to confirm").
- * The confirm button is a `Close`, so confirming closes the dialog in both modes.
- */
-export function ConfirmDialog({
-  trigger,
-  open,
-  onOpenChange,
-  title,
-  description,
-  confirmLabel,
-  cancelLabel = "Cancel",
-  destructive = false,
-  disabled = false,
-  onConfirm,
-  children,
-}: {
+interface ConfirmDialogProps {
   trigger?: ReactElement
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -43,11 +25,23 @@ export function ConfirmDialog({
   disabled?: boolean
   onConfirm: () => void
   children?: ReactNode
-}) {
+}
+
+/**
+ * The confirmation before an action. Either opened by its `trigger` (a button) or controlled
+ * with `open`/`onOpenChange`; then the page keeps one dialog state for all its dialogs.
+ * `children` adds content between the text and the buttons (e.g. "type the name to confirm").
+ * The confirm button is a `Close`, so confirming closes the dialog in both modes.
+ */
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  // The page clears the target on close: the dialog shows its last open content while it animates out.
+  const [last, setLast] = useState(props)
+  if (props.open !== false && props !== last) setLast(props)
+  const { title, description, confirmLabel, cancelLabel = "Cancel", destructive, disabled, children } = last
   // Controlled only when `open` is passed; `onOpenChange` alone just observes (e.g. to reset inputs).
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      {trigger && <AlertDialogTrigger render={trigger} />}
+    <AlertDialog open={props.open} onOpenChange={props.onOpenChange}>
+      {props.trigger && <AlertDialogTrigger render={props.trigger} />}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -59,7 +53,7 @@ export function ConfirmDialog({
           <AlertDialogPrimitive.Close
             render={<AlertDialogAction variant={destructive ? "destructive" : "default"} />}
             disabled={disabled}
-            onClick={onConfirm}
+            onClick={props.onConfirm}
           >
             {confirmLabel}
           </AlertDialogPrimitive.Close>

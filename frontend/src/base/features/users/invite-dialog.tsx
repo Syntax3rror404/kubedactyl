@@ -4,8 +4,9 @@ import { DownloadIcon } from "lucide-react"
 import { roles } from "@/app/config"
 import { Callout } from "@/base/components/callout"
 import { CopyField } from "@/base/components/copy-button"
+import { SelectField, TextField } from "@/base/components/fields"
+import { DialogForm } from "@/base/components/form-dialog"
 import { UsernameField, UsernameHint } from "@/base/components/username-field"
-import { RoleSelect } from "@/base/features/users/user-dialog"
 import { downloadQrCode, qrModules } from "@/base/features/users/qr-code"
 import { useDraft } from "@/base/hooks/use-draft"
 import { formatDate } from "@/base/lib/format"
@@ -21,9 +22,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 /** Longest invite note (the panel checks the same limit). */
@@ -65,74 +63,68 @@ export function InviteDialog<T>({
           (created ? (
             <InviteLink invite={created} onClose={close} />
           ) : (
-            <InviteForm onCreated={setCreated} extra={extra} />
+            <InviteForm onCreated={setCreated} onClose={close} extra={extra} />
           ))}
       </DialogContent>
     </Dialog>
   )
 }
 
-function InviteForm<T>({ onCreated, extra }: { onCreated: (invite: CreatedInvite) => void; extra?: InviteExtra<T> }) {
+function InviteForm<T>({
+  onCreated,
+  onClose,
+  extra,
+}: {
+  onCreated: (invite: CreatedInvite) => void
+  onClose: () => void
+  extra?: InviteExtra<T>
+}) {
   const { draft, set } = useDraft({ username: "", role: roles[0].value, note: "" })
   const [extraValue, setExtraValue] = useState(extra?.initial)
   // The app's value exists exactly when the app adds to the invite.
   const app = extra && extraValue !== undefined ? { ...extra, value: extraValue } : undefined
   const create = useCreateInvite({ onSuccess: onCreated, onError: failed("create the invite") })
   const errors = fieldErrors(create.error)
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
+  const submit = () =>
     create.mutate({
       username: draft.username || undefined,
       note: draft.note || undefined,
       ...(app ? app.request(app.value) : { role: draft.role }),
     })
-  }
 
   return (
-    <form onSubmit={submit}>
-      <DialogHeader>
-        <DialogTitle>{extra?.title ?? "Invite"}</DialogTitle>
-        <DialogDescription>
-          {extra?.description ?? "One person can create an account with it. It works once, for 7 days."}
-        </DialogDescription>
-      </DialogHeader>
-      <FieldGroup className="py-4">
-        <div className={extra ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
-          <UsernameField
-            id="i-name"
-            value={draft.username}
-            onChange={(v) => set("username", v)}
-            error={errors.username}
-            placeholder="their choice"
-            hint={null}
-          />
-          {!extra && (
-            <Field>
-              <FieldLabel htmlFor="i-role">Role</FieldLabel>
-              <RoleSelect id="i-role" value={draft.role} onChange={(v) => set("role", v)} />
-            </Field>
-          )}
-        </div>
-        <UsernameHint error={errors.username} hint="Leave the username empty to let the invited person choose it." />
-        <Field>
-          <FieldLabel htmlFor="i-note">Note</FieldLabel>
-          <Input
-            id="i-note"
-            value={draft.note}
-            onChange={(e) => set("note", e.target.value)}
-            placeholder="Who the invite is for"
-            maxLength={MAX_NOTE}
-          />
-        </Field>
-        {app?.fields(app.value, setExtraValue, errors)}
-      </FieldGroup>
-      <DialogFooter>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending && <Spinner />}
-          Create link
-        </Button>
-      </DialogFooter>
-    </form>
+    <DialogForm
+      title={extra?.title ?? "Invite"}
+      description={extra?.description ?? "One person can create an account with it. It works once, for 7 days."}
+      submit="Create link"
+      pending={create.isPending}
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <div className={extra ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
+        <UsernameField
+          id="i-name"
+          value={draft.username}
+          onChange={(v) => set("username", v)}
+          error={errors.username}
+          placeholder="their choice"
+          hint={null}
+        />
+        {!extra && (
+          <SelectField id="i-role" label="Role" items={roles} value={draft.role} onChange={(v) => set("role", v)} />
+        )}
+      </div>
+      <UsernameHint error={errors.username} hint="Leave the username empty to let the invited person choose it." />
+      <TextField
+        id="i-note"
+        label="Note"
+        value={draft.note}
+        onChange={(v) => set("note", v)}
+        placeholder="Who the invite is for"
+        maxLength={MAX_NOTE}
+      />
+      {app?.fields(app.value, setExtraValue, errors)}
+    </DialogForm>
   )
 }
 

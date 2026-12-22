@@ -8,9 +8,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 
 	"app/api/v1alpha1"
+	"app/base/kube"
 )
 
 // FilesPod is a small helper that mounts the data volume. It serves the file manager
@@ -26,7 +26,7 @@ func FilesPod(gs *v1alpha1.GameServer, opts Options) *corev1.Pod {
 	mounts := []corev1.VolumeMount{{Name: "data", MountPath: ServerRoot}}
 	return volumePod(gs, FilesPodName(gs.Name), RoleFiles, corev1.PodSpec{
 		RestartPolicy:                 corev1.RestartPolicyAlways,
-		TerminationGracePeriodSeconds: ptr.To[int64](1),
+		TerminationGracePeriodSeconds: new(int64(1)),
 		InitContainers: []corev1.Container{{
 			Name:         "ownership",
 			Image:        opts.HelperImage,
@@ -53,8 +53,8 @@ func FilesPod(gs *v1alpha1.GameServer, opts Options) *corev1.Pod {
 // placed on the volume's node, without service links and without a service account token.
 func volumePod(gs *v1alpha1.GameServer, name, role string, spec corev1.PodSpec) *corev1.Pod {
 	spec.Affinity = sameNodeAsVolume(gs.Name)
-	spec.EnableServiceLinks = ptr.To(false)
-	spec.AutomountServiceAccountToken = ptr.To(false)
+	spec.EnableServiceLinks = new(false)
+	spec.AutomountServiceAccountToken = new(false)
 	return &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: gs.Namespace, Labels: volumeLabels(gs.Name, role)},
 		Spec:       spec,
@@ -63,27 +63,19 @@ func volumePod(gs *v1alpha1.GameServer, name, role string, spec corev1.PodSpec) 
 
 // gameUserContext runs a container as the game server user without any privileges.
 func gameUserContext() *corev1.SecurityContext {
-	return &corev1.SecurityContext{
-		RunAsUser:                ptr.To(ServerUID),
-		RunAsGroup:               ptr.To(ServerGID),
-		RunAsNonRoot:             ptr.To(true),
-		AllowPrivilegeEscalation: ptr.To(false),
-		ReadOnlyRootFilesystem:   ptr.To(true),
-		SeccompProfile:           runtimeDefault(),
-		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-	}
+	sc := kube.NoPrivileges()
+	sc.RunAsUser, sc.RunAsGroup, sc.RunAsNonRoot = new(ServerUID), new(ServerGID), new(true)
+	sc.SeccompProfile = runtimeDefault()
+	return sc
 }
 
 // rootContext runs a helper container as root on a read-only root file system with only the
 // capabilities caps.
 func rootContext(caps ...corev1.Capability) *corev1.SecurityContext {
-	return &corev1.SecurityContext{
-		RunAsUser:                ptr.To[int64](0),
-		AllowPrivilegeEscalation: ptr.To(false),
-		ReadOnlyRootFilesystem:   ptr.To(true),
-		SeccompProfile:           runtimeDefault(),
-		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}, Add: caps},
-	}
+	sc := kube.NoPrivileges()
+	sc.RunAsUser, sc.Capabilities.Add = new(int64(0)), caps
+	sc.SeccompProfile = runtimeDefault()
+	return sc
 }
 
 func runtimeDefault() *corev1.SeccompProfile {
@@ -144,7 +136,7 @@ func InstallPod(gs *v1alpha1.GameServer, e *v1alpha1.Egg, opts Options) *corev1.
 			// Install scripts run as root (package managers, chown), but only with the
 			// capabilities file management and package installs need.
 			SecurityContext: &corev1.SecurityContext{
-				AllowPrivilegeEscalation: ptr.To(false),
+				AllowPrivilegeEscalation: new(false),
 				SeccompProfile:           runtimeDefault(),
 				Capabilities: &corev1.Capabilities{
 					Drop: []corev1.Capability{"ALL"},
@@ -156,7 +148,7 @@ func InstallPod(gs *v1alpha1.GameServer, e *v1alpha1.Egg, opts Options) *corev1.
 			dataVolume(gs.Name),
 			{Name: "script", VolumeSource: corev1.VolumeSource{ConfigMap: &corev1.ConfigMapVolumeSource{
 				LocalObjectReference: corev1.LocalObjectReference{Name: InstallConfigName(gs.Name)},
-				DefaultMode:          ptr.To[int32](0o755),
+				DefaultMode:          new(int32(0o755)),
 			}}},
 			tmpVolume(),
 		},
@@ -183,11 +175,11 @@ func GamePod(gs *v1alpha1.GameServer, e *v1alpha1.Egg, opts Options) *corev1.Pod
 	}
 	pod := volumePod(gs, GamePodName(gs.Name), RoleGame, corev1.PodSpec{
 		RestartPolicy:                 corev1.RestartPolicyNever,
-		TerminationGracePeriodSeconds: ptr.To(max(gs.Spec.StopTimeoutSeconds, 30)),
+		TerminationGracePeriodSeconds: new(max(gs.Spec.StopTimeoutSeconds, 30)),
 		SecurityContext: &corev1.PodSecurityContext{
-			RunAsUser:      ptr.To(ServerUID),
-			RunAsGroup:     ptr.To(ServerGID),
-			RunAsNonRoot:   ptr.To(true),
+			RunAsUser:      new(ServerUID),
+			RunAsGroup:     new(ServerGID),
+			RunAsNonRoot:   new(true),
 			SeccompProfile: runtimeDefault(),
 		},
 		Containers: []corev1.Container{{
@@ -202,12 +194,8 @@ func GamePod(gs *v1alpha1.GameServer, e *v1alpha1.Egg, opts Options) *corev1.Pod
 				{Name: "data", MountPath: ServerRoot},
 				{Name: "tmp", MountPath: "/tmp"},
 			},
-			Resources: res,
-			SecurityContext: &corev1.SecurityContext{
-				AllowPrivilegeEscalation: ptr.To(false),
-				ReadOnlyRootFilesystem:   ptr.To(true),
-				Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-			},
+			Resources:       res,
+			SecurityContext: kube.NoPrivileges(),
 		}},
 		Volumes: []corev1.Volume{dataVolume(gs.Name), tmpVolume()},
 	})

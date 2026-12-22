@@ -16,10 +16,10 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"app/app"
+	"app/base/guard"
 	"app/base/kube"
 )
 
@@ -119,7 +119,7 @@ func (r *Runner) Start(server string, browser *Result) (Run, error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), runDeadline)
 		defer cancel()
-		err := r.measure(ctx, server)
+		err := guard.Func(func() error { return r.measure(ctx, server) })()
 		r.update(func(run *Run) {
 			run.Running = false
 			if err != nil {
@@ -266,7 +266,7 @@ func (r *Runner) runMeasure(ctx context.Context, node string, servers []string, 
 	}
 	lastLine := func() ([]byte, report, error) {
 		var rep report
-		raw, err := pods.GetLogs(p.Name, &corev1.PodLogOptions{TailLines: ptr.To[int64](1)}).DoRaw(ctx)
+		raw, err := pods.GetLogs(p.Name, &corev1.PodLogOptions{TailLines: new(int64(1))}).DoRaw(ctx)
 		if err == nil {
 			err = json.Unmarshal(raw, &rep)
 		}
@@ -317,7 +317,7 @@ func (r *Runner) removePods(ctx context.Context) {
 	list, err := pods.List(ctx, metav1.ListOptions{LabelSelector: selector})
 	if err == nil {
 		for _, p := range list.Items {
-			now := metav1.DeleteOptions{GracePeriodSeconds: ptr.To[int64](0)}
+			now := metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))}
 			err = cmp.Or(client.IgnoreNotFound(pods.Delete(ctx, p.Name, now)), err)
 		}
 	}
@@ -337,14 +337,11 @@ func (r *Runner) pod(node string, args ...string) *corev1.Pod {
 		Spec: corev1.PodSpec{
 			NodeName:                     node,
 			RestartPolicy:                corev1.RestartPolicyNever,
-			ActiveDeadlineSeconds:        ptr.To(int64(runDeadline.Seconds())),
-			AutomountServiceAccountToken: ptr.To(false),
-			EnableServiceLinks:           ptr.To(false),
+			ActiveDeadlineSeconds:        new(int64(runDeadline.Seconds())),
+			AutomountServiceAccountToken: new(false),
+			EnableServiceLinks:           new(false),
 			Tolerations:                  []corev1.Toleration{{Operator: corev1.TolerationOpExists}},
-			SecurityContext: &corev1.PodSecurityContext{
-				RunAsNonRoot: ptr.To(true), RunAsUser: ptr.To[int64](65532), RunAsGroup: ptr.To[int64](65532),
-				SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
-			},
+			SecurityContext:              kube.NonRoot(),
 			Containers: []corev1.Container{{
 				Name:  command,
 				Image: r.Image,
@@ -356,10 +353,7 @@ func (r *Runner) pod(node string, args ...string) *corev1.Pod {
 					},
 					Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("64Mi")},
 				},
-				SecurityContext: &corev1.SecurityContext{
-					AllowPrivilegeEscalation: ptr.To(false), ReadOnlyRootFilesystem: ptr.To(true),
-					Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-				},
+				SecurityContext: kube.NoPrivileges(),
 			}},
 		},
 	}

@@ -7,9 +7,9 @@ import (
 	"net"
 	"net/netip"
 	"strings"
-	"sync"
 
 	"app/base/checks"
+	"app/base/guard"
 )
 
 // records are the addresses of the domain as one resolver sees them.
@@ -62,7 +62,7 @@ func (d *Diagnoser) resolvePublic(ctx context.Context, fqdn string) records {
 func resolve(ctx context.Context, r Resolver, domain string) records {
 	var out records
 	var err error
-	var wg sync.WaitGroup
+	var wg guard.Group
 	wg.Go(func() { out.v4, err = r.LookupNetIP(ctx, "ip4", domain) })
 	out.v6, _ = r.LookupNetIP(ctx, "ip6", domain)
 	wg.Wait()

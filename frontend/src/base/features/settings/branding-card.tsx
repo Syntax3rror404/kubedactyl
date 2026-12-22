@@ -2,11 +2,11 @@ import { useRef, useState } from "react"
 import { ImageIcon, PaletteIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { appName, appTagline } from "@/app/config"
-import { SettingsCard, SettingsField } from "@/base/features/settings/settings-card"
+import { FormField, TextField } from "@/base/components/fields"
+import { SettingsCard } from "@/base/features/settings/settings-card"
 import type { SettingsCardProps } from "@/base/features/settings/settings-draft"
 import { Button } from "@/components/ui/button"
 import { FieldGroup } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 
 /** Largest logo or favicon (the server checks the same limit). */
 const MAX_IMAGE = 128 * 1024
@@ -17,28 +17,24 @@ export function BrandingCard({ draft, onChange, errors }: SettingsCardProps) {
   return (
     <SettingsCard icon={PaletteIcon} title="Branding" description="Name, logo and icons of the panel.">
       <FieldGroup className="grid gap-6 md:grid-cols-2">
-        <SettingsField id="brand-name" label="Name" error={errors.brandName}>
-          {(control) => (
-            <Input
-              {...control}
-              value={draft.brandName}
-              maxLength={40}
-              onChange={(e) => onChange({ brandName: e.target.value })}
-              placeholder={appName}
-            />
-          )}
-        </SettingsField>
-        <SettingsField id="brand-tagline" label="Tagline" error={errors.brandTagline}>
-          {(control) => (
-            <Input
-              {...control}
-              value={draft.brandTagline}
-              maxLength={80}
-              onChange={(e) => onChange({ brandTagline: e.target.value })}
-              placeholder={appTagline}
-            />
-          )}
-        </SettingsField>
+        <TextField
+          id="brand-name"
+          label="Name"
+          value={draft.brandName}
+          onChange={(brandName) => onChange({ brandName })}
+          placeholder={appName}
+          maxLength={40}
+          error={errors.brandName}
+        />
+        <TextField
+          id="brand-tagline"
+          label="Tagline"
+          value={draft.brandTagline}
+          onChange={(brandTagline) => onChange({ brandTagline })}
+          placeholder={appTagline}
+          maxLength={80}
+          error={errors.brandTagline}
+        />
         <ImageField
           id="brand-logo"
           label="Logo"
@@ -87,7 +83,7 @@ function ImageField({
     reader.readAsDataURL(file)
   }
   return (
-    <SettingsField
+    <FormField
       id={id}
       label={label}
       hint={hint}
@@ -133,6 +129,6 @@ function ImageField({
           )}
         </div>
       )}
-    </SettingsField>
+    </FormField>
   )
 }

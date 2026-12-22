@@ -1,28 +1,27 @@
 import { useState } from "react"
-import { EggIcon as EggLucide, PlusIcon, SearchIcon } from "lucide-react"
-import { Link, useSearchParams } from "react-router"
+import { EggIcon as EggLucide, PlusIcon } from "lucide-react"
+import { Link } from "react-router"
 
-import { EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
+import { CardGrid, EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
 import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
+import { SearchInput } from "@/base/components/search-input"
+import { useTabParam } from "@/base/hooks/use-tab-param"
 import { PageHeader } from "@/base/layout/page-header"
 import { EggCountBadge } from "@/components/common/egg-count-badge"
 import { buttonVariants } from "@/components/ui/button"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import { EggCard } from "@/features/eggs/components/egg-card"
 import { EggImportDialog } from "@/features/eggs/components/egg-import-dialog"
 import { EggLibrary } from "@/features/eggs/components/egg-library"
 import { matches } from "@/lib/format"
 import { useEggs, useLibrary, useServers } from "@/lib/queries"
-import { cn } from "@/lib/utils"
 
 /**
  * /eggs (admins): the installed eggs (import from a file or URL, or create one with the wizard)
  * and the library: the eggs of git repositories, ready to install (?tab=library).
  */
 export function EggsPage() {
-  const [params, setParams] = useSearchParams()
-  const tab = params.get("tab") === "library" ? "library" : "installed"
+  const [tab, setTab] = useTabParam("installed")
   const [search, setSearch] = useState("")
   const installed = useEggs().data
   // Loaded with the page for its count; the panel keeps the repositories for 15 minutes, so GitHub is not asked
@@ -35,7 +34,7 @@ export function EggsPage() {
         description="Server templates from Pterodactyl (PTDL_v1/v2) and Pelican (PLCN_v1-v3)."
         actions={
           <>
-            <Link to="/eggs/new" className={cn(buttonVariants({ variant: "outline" }))}>
+            <Link to="/eggs/new" className={buttonVariants({ variant: "outline" })}>
               <PlusIcon />
               New egg
             </Link>
@@ -43,7 +42,7 @@ export function EggsPage() {
           </>
         }
       />
-      <Tabs value={tab} onValueChange={(v) => setParams(v === "library" ? { tab: v } : {}, { replace: true })}>
+      <Tabs value={tab} onValueChange={(v) => setTab(v)}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <ScrollableTabsList>
             <TabsTrigger value="installed">
@@ -55,16 +54,7 @@ export function EggsPage() {
               {library && <EggCountBadge count={library.reduce((n, r) => n + r.eggs.length, 0)} />}
             </TabsTrigger>
           </ScrollableTabsList>
-          <InputGroup className="sm:max-w-xs">
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              placeholder="Search name, author, tag…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </InputGroup>
+          <SearchInput value={search} onChange={setSearch} placeholder="Search name, author or tag" />
         </div>
         <TabsContent value="installed" className="pt-4">
           <InstalledEggs search={search} />
@@ -92,7 +82,7 @@ function InstalledEggs({ search }: { search: string }) {
           title="No eggs installed"
           description="Install one from the library, import a file or URL, or create your own."
         >
-          <Link to="/eggs?tab=library" className={cn(buttonVariants({ variant: "outline" }))}>
+          <Link to="/eggs?tab=library" className={buttonVariants({ variant: "outline" })}>
             Open the library
           </Link>
           <EggImportDialog />
@@ -106,11 +96,11 @@ function InstalledEggs({ search }: { search: string }) {
         return shown.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">No egg matches the search.</p>
         ) : (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <CardGrid>
             {shown.map((egg) => (
               <EggCard key={egg.metadata.uid} egg={egg} servers={usage.get(egg.metadata.name) ?? 0} />
             ))}
-          </div>
+          </CardGrid>
         )
       }}
     </QueryState>

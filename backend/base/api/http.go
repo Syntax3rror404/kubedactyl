@@ -2,6 +2,8 @@ package api
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -103,6 +105,22 @@ func Data(w http.ResponseWriter, status int, contentType string, body []byte) {
 	w.WriteHeader(status)
 	// A failed write means the client is gone; there is nobody left to answer.
 	_, _ = w.Write(body)
+}
+
+// ETag is the weak ETag of body: the same content sent compressed or not.
+func ETag(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `W/"` + hex.EncodeToString(sum[:16]) + `"`
+}
+
+// NotModified sends the ETag of an answer and, when the browser already has that version, 304 as the whole answer.
+func NotModified(w http.ResponseWriter, r *http.Request, etag string) bool {
+	w.Header().Set("ETag", etag)
+	if etag == "" || !strings.Contains(r.Header.Get("If-None-Match"), etag) {
+		return false
+	}
+	w.WriteHeader(http.StatusNotModified)
+	return true
 }
 
 // Download sends what write produces as the file name. A failure before the first byte is answered with a.Fail

@@ -34,7 +34,10 @@ export const roles: { value: Role; label: string }[] = [
 export const memberGroup = "userGroup" satisfies keyof NonNullable<PanelSettings["oidc"]>
 
 /** Where the first administrator goes after the setup, and what to do there. */
-export const setupNext = { to: "/settings", hint: "Configure the external domain, storage classes and pools next." }
+export const setupNext = {
+  to: "/settings?tab=servers",
+  hint: "Configure the external domain, storage classes and pools next.",
+}
 
 /** What keeps running while the panel upgrades itself. */
 export const upgradeNote = "Game servers keep running."

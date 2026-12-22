@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useRef } from "react"
 import { toast } from "sonner"
 
+import { useFilesSession } from "@/base/lib/queries"
 import { jobKinds } from "@/features/servers/lib/jobs"
-import { useFilesSession, useRefreshFiles, useServerJobs } from "@/lib/queries"
+import { serverFiles } from "@/lib/api"
+import { useRefreshServerFiles, useServerJobs } from "@/lib/queries"
 import type { ServerJob } from "@/lib/types"
 
 /**
@@ -11,8 +13,8 @@ import type { ServerJob } from "@/lib/types"
  * announced with a toast and reload the listings and backups.
  */
 export function useFileContainer(server: string) {
-  const files = useFilesSession(server)
-  const refresh = useRefreshFiles(server)
+  const files = useFilesSession(serverFiles(server))
+  const refresh = useRefreshServerFiles(server)
   const jobs = useServerJobs(server)
   const running = useRef<Set<string> | null>(null)
   const announce = useEffectEvent((j: ServerJob) => {
@@ -33,5 +35,5 @@ export function useFileContainer(server: string) {
     }
   }, [jobs.data])
 
-  return { files, ready: files.view === "ready", refresh, jobs }
+  return { files, jobs }
 }

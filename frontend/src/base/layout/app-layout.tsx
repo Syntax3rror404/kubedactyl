@@ -49,7 +49,7 @@ function ThrottleNotice() {
       icon={<HourglassIcon />}
       title={throttle.busy ? "The panel is busy" : "Too many requests"}
       progress
-      className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md bg-background shadow-lg"
+      className="fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-md bg-background shadow-lg"
     >
       <p className="text-muted-foreground">
         {throttle.busy

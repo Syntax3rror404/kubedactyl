@@ -5,9 +5,14 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
+const looks = {
+  copied: { text: "Copied", icon: <CheckIcon className="text-success" /> },
+  failed: { text: "Could not copy", icon: <XIcon className="text-destructive" /> },
+}
+
 /** Small icon button that copies a value to the clipboard; shows for a moment whether that worked. */
 export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
-  const [result, setResult] = useState<"copied" | "failed" | null>(null)
+  const [result, setResult] = useState<keyof typeof looks | null>(null)
   useEffect(() => {
     if (!result) return
     const id = setTimeout(() => setResult(null), 1500)
@@ -34,16 +39,10 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
           />
         }
       >
-        {result === "copied" ? (
-          <CheckIcon className="text-success" />
-        ) : result === "failed" ? (
-          <XIcon className="text-destructive" />
-        ) : (
-          <CopyIcon />
-        )}
+        {result ? looks[result].icon : <CopyIcon />}
         <span className="sr-only">{label}</span>
       </TooltipTrigger>
-      <TooltipContent>{result === "copied" ? "Copied" : result === "failed" ? "Could not copy" : label}</TooltipContent>
+      <TooltipContent>{result ? looks[result].text : label}</TooltipContent>
     </Tooltip>
   )
 }

@@ -1,7 +1,7 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query"
 
 import { refresh, refreshes, useApiMutation, type MutationCallbacks } from "@/base/lib/queries/mutation"
-import { api } from "@/lib/api"
+import { api, serverFiles } from "@/lib/api"
 import { keys } from "@/lib/queries/keys"
 import type { CreateServerRequest, GameServer, MigrateRequest, PowerSignal, UpdateServerRequest } from "@/lib/types"
 
@@ -87,7 +87,7 @@ export const useUpdateAndStartServer = (
 export const useAcceptEula = (server: string, cb?: MutationCallbacks<void, void>) =>
   useApiMutation(
     async () => {
-      await api.files.write(server, "eula.txt", "eula=true\n")
+      await api.files.write(serverFiles(server), "eula.txt", "eula=true\n")
       await api.servers.sendPower(server, "start")
     },
     refreshes(keys.server(server)),

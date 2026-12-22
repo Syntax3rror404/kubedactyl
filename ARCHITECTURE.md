@@ -153,8 +153,9 @@ pod logs itself (`console/follow.go`), so the output continues when nobody is wa
 | add a health check | `internal/clusterinfo/health_checks.go` + `evaluate` in `health.go` |
 | change what happens after start / before stop (Tasks) | `internal/schedule` (events, validation, `Runner.Started`/`StartStopping`/`StopLimit`), `controller/gameserver_game.go` (`runStopTasks`), UI `features/servers/components/schedule-list.tsx` (shared by the Schedules and Tasks tabs) |
 | add a server diagnostics check | `internal/diagnostics` (`Run`, a function returning `checks.Check`, a case in the test); shown by `features/servers/diagnostics-page.tsx` |
-| add a panel setting | `api/v1alpha1/settings_types.go`, `internal/appsettings` (or `base/settings` for every app), a card in `features/settings/` listed in `app/settings.ts` (draft + card; base cards in `base/features/settings`) |
+| add a panel setting | `api/v1alpha1/settings_types.go`, `internal/appsettings` (or `base/settings` for every app), a card in `features/settings/` listed in `app/settings.ts` (draft + tab in `settingsCards`; base cards in `base/features/settings`) |
 | change single sign-on | `base/auth/oidc.go` (flow, claims), `base/users/oidc.go` (which account, linking), `base/api/auth_oidc.go` (routes, cookie), `base/settings/oidc.go` (validation, client secret), `base/features/settings/sso-card.tsx`, `base/features/auth/login-page.tsx` (also the answer after `/login?sso=…`) |
+| keep a secret of an app setting | `settings.AppSecret` (one Secret, by name): the app's `settings.App` also implements `CheckSecret` (`settings.AppSecrets`); the card shows it with `SecretField` and sends it with `withSecret` (`base/features/settings`), `secretsSet` says which are stored |
 
 ## Walk-through: adding a field to servers
 
@@ -186,10 +187,11 @@ tests enforce the ones marked (enforced).
   through `api.Mux` (`base/api/http.go`): `With` makes a group that runs through more middleware
   (`func(http.Handler) http.Handler`); a check that only refuses is `a.Guard(func(r) error)`, one that needs the
   server is `serverGuard` (`servers_access.go`, passes the server on in the context).
-- **Handlers only translate HTTP** (`internal/httpapi`): decode the request → load the object (`loadServer`,
-  `loadEgg`, `loadUser`) → call the domain package → log changes with `a.Audit(r, "…", key, value)` → respond
+- **Handlers only translate HTTP** (`internal/httpapi`): decode the request → load the object (`loadEgg`,
+  `loadUser`; handlers of one server are registered with `a.forServer(a.sendPower)` and get it as `gs`, those of its
+  files with `a.forFiles(…)` and get the volume and the egg's hidden files) → call the domain package → log changes with `a.Audit(r, "…", key, value)` → respond
   (`api.JSON`). A change without a result ends with `a.Done(w, r, err, "…", key, value)`: the error through
-  `a.Fail`, else the audit line and 204.
+  `a.Fail`, else the audit line and 204; one that starts a background job ends with `a.jobStarted` (202).
   Rules and multi-step logic live in the domain packages: `serverctl` (power, reinstall, suspend), `eggstore`
   (create, import, update, delete eggs), `users` (accounts, last-admin rule), `settings`, `files`, `schedule`,
   `gameserver` (building pods, validating resources, ports and variables).
@@ -213,7 +215,8 @@ tests enforce the ones marked (enforced).
   `bootstrap.Run`, `selfupgrade.Setup`, `httpserver.NewRouter`) and add the app's flags, steps and services.
   Code one app uses lives in `internal/`; base functions only one app calls are fine (deadcode skips `base/`).
 - **Validation errors** are `validation.Errors` (a map field → message; `egg.FieldErrors` for egg paths). The API
-  answers them with 422 and `"fields"`, which the frontend shows next to the inputs.
+  answers them with 422 and `"fields"`, which the frontend shows next to the inputs. Kubernetes names are checked
+  with its `DNSLabel`, `DNSSubdomain` and `Namespace`, so each kind of name has one message.
 - **Logs**: slog with a `component`; the acting user is `by`, affected objects are named by kind (`user`,
   `server`, `egg`).
 - **Contexts**: handlers use `r.Context()`. A request that changes something (every method but GET, HEAD,
@@ -228,22 +231,13 @@ tests enforce the ones marked (enforced).
 
   ```go
   // servers_power.go
-  func (a *API) sendPower(w http.ResponseWriter, r *http.Request) {
+  func (a *API) sendPower(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
   	var req PowerRequest
   	if !a.Decode(w, r, &req) { // answers 400 itself (also for PowerRequest.Validate)
   		return
   	}
-  	gs, ok := a.loadServer(w, r)
-  	if !ok {
-  		return
-  	}
-  	if err := a.Ops.Power(r.Context(), gs, req.Signal); err != nil {
-  		a.Fail(w, r, err) // serverctl.ErrSuspended → 403, ErrOffline → 409 (domainErrors)
-  		return
-  	}
-  	a.Audit(r, "power action sent", "server", gs.Name, "signal", req.Signal)
-  	a.Trigger(gs.Namespace, gs.Name)
-  	w.WriteHeader(http.StatusNoContent)
+  	err := a.Ops.Power(r.Context(), gs, req.Signal) // serverctl.ErrSuspended → 403, ErrOffline → 409 (domainErrors)
+  	a.Done(w, r, err, "power action sent", "server", gs.Name, "signal", req.Signal)
   }
   ```
 
@@ -270,16 +264,21 @@ tests enforce the ones marked (enforced).
      They never import `api`, `useQuery`, `useMutation` or the query client.
 - **Showing a query**: `<QueryState query={…} skeleton={…} empty={…}>{(data) => …}</QueryState>`
   (`base/components/query-state.tsx`): skeleton while loading, the error with a retry button, `EmptyState` when
-  there is nothing. List pages render their `PageHeader` first and the `QueryState` below it; detail pages whose
+  there is nothing; cards of a list page stand in its `CardGrid`. List pages render their `PageHeader` first and the `QueryState` below it; detail pages whose
   header shows the object wrap a `…View`/`…Detail` component in `QueryState`.
-- **Forms**: the values are one object from `useDraft(initial)` (`draft`, `set("field", value)`, `dirty`,
-  `reset()`); validation messages come from the mutation: `const errors = fieldErrors(save.error)` and are shown
+- **Forms**: the values are one object from `useDraft(initial)` (`draft`, `set("field", value)`,
+  `patch({ … })` for several, `dirty`, `reset()`); validation messages come from the mutation: `const errors = fieldErrors(save.error)` and are shown
   with `<FieldError>`; pending state is `mutation.isPending`. Dialogs and inline forms are a `<form onSubmit>` so
   Enter submits; settings pages with several cards save with their Save button, which is enabled while `dirty`.
+- **Fields** of the base (`base/components/fields.tsx`): `TextField`, `NumberField`, `SliderField`, `SelectField`,
+  `SwitchField`, `PasswordField`, `SecretField`; `FormField` (label, control, error or hint) wraps any other control. A select without a
+  label is `SelectInput`, a field that filters a list `SearchInput`. Values as chips are `ListField` (`ListInput`
+  without a label). A page that would lose typed changes renders `UnsavedGuard` (`leaveTo`: where it goes once saved). A dialog with one submit button is `FormDialog`
+  (`base/components/form-dialog.tsx`; `locked` while closing would lose work, `DialogForm` inside a dialog with its own
+  trigger).
 - **Dialogs**: confirmations use `ConfirmDialog`, with `trigger` when it belongs to one button, otherwise
-  controlled by the page's single dialog state (`useState<Dialog>(null)` with `{ kind: "delete", … }`; the title
-  keeps its target while the dialog closes with `useRetained`). Form
-  dialogs mount their form fresh on every open. Egg console prompts (`features/servers/egg-features`) stay open
+  controlled by the page's single dialog state (`useState<Dialog>(null)` with `{ kind: "delete", … }`; it keeps its
+  text while it closes). Form dialogs mount their form fresh on every open. Egg console prompts (`features/servers/egg-features`) stay open
   while their action runs and are built on `AlertDialog` directly.
 - **Fonts**: everything in Geist, also names, versions, addresses and paths. JetBrains Mono (`font-mono`) only where
   every character counts: the console, logs, YAML and code editors, commands and startup lines, environment
@@ -308,14 +307,16 @@ tests enforce the ones marked (enforced).
   of shadcn, the same in every app and treated like `components/ui`: never changed for one app. This repository is its
   source: the base grows here, and the whole folder is copied into the other apps (`make check-base` compares it with
   another app). It mirrors `backend/base/api`: `lib/api.ts` (`request`, `ApiError`, `baseApi`: the base calls the
-  app's `lib/api.ts` spreads into `api`), `lib/queries/` (`auth`, `users`, `settings` + `keys`, `mutation`; the
+  app's `lib/api.ts` spreads into `api`), `lib/queries/` (`auth`, `users`, `settings`, `files` + `keys`, `mutation`; the
   app's `lib/queries/keys.ts` spreads `baseKeys`), `lib/types.ts` (the base API types from the app's `api.gen.ts`),
   `lib/format.ts` (sizes, times, names, roles) and the shared pages in `features/` (`auth`, `account`, `users`,
-  `settings`, `licenses`). It uses `components/ui`, the generated `lib/api.gen.ts` and the app's seams in
+  `settings`, `licenses`, and `files`: the file manager of any API path with the files routes, `FileManager` with
+  `useFilesSession(path)`). It uses `components/ui`, the generated `lib/api.gen.ts` and the app's seams in
   `app/`: `use-navigation.ts` (`useNavigation`: header, groups, footer, search), `config.ts` (names, brand, roles,
   texts of shared pages, footer links, request rates, `useCrumbLabels`, the app data a settings save or deleted user
   changes), `users.tsx` (columns and tables of the users page, delete and create texts, account cards) and
-  `settings.ts` (the app's settings draft and cards). Every app picks one center (here the
+  `settings.ts` (the app's settings draft and `settingsCards`: its cards in the General tab and the security card, and
+  the tabs it adds between Sign-in and Updates). Every app picks one center (here the
   servers): home shows it as cards, the sidebar lists it with status under home and starts with it open (`open`); a
   branch opens when it holds the current page and otherwise stays as the user left it. Every page is an entry of a
   group; the pages for administrators (users, settings) and the API documentation are the group right above the user

@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"time"
@@ -52,8 +53,9 @@ type Store struct {
 	// from them (nil: none).
 	Changed func()
 
-	spec   memo[v1alpha1.PanelSettingsSpec] // kept by Current
-	secret memo[string]                     // kept by OIDCClientSecret
+	spec    memo[v1alpha1.PanelSettingsSpec] // kept by Current
+	secret  memo[string]                     // kept by OIDCClientSecret
+	secrets memo[map[string]string]          // kept by Secrets
 }
 
 // Get returns the current settings with every default filled in (also when the object does not exist yet). It
@@ -89,6 +91,7 @@ func (s *Store) Current(ctx context.Context) (v1alpha1.PanelSettingsSpec, error)
 func (s *Store) Forget() {
 	s.spec.forget()
 	s.secret.forget()
+	s.secrets.forget()
 	if s.Changed != nil {
 		s.Changed()
 	}
@@ -236,6 +239,7 @@ func (s *Store) Validate(ctx context.Context, spec v1alpha1.PanelSettingsSpec) (
 	spec.BrandName = strings.TrimSpace(spec.BrandName)
 	spec.BrandTagline = strings.TrimSpace(spec.BrandTagline)
 	spec.SpeedtestServer = strings.TrimSpace(spec.SpeedtestServer)
+	spec.OIDC.Name = strings.TrimSpace(spec.OIDC.Name)
 	errs := checkFields(spec)
 	if s.App != nil {
 		var err error
@@ -244,9 +248,7 @@ func (s *Store) Validate(ctx context.Context, spec v1alpha1.PanelSettingsSpec) (
 		if err != nil && !errors.As(err, &appErrs) {
 			return spec, err
 		}
-		for field, msg := range appErrs {
-			errs[field] = msg
-		}
+		maps.Copy(errs, appErrs)
 	}
 	if err := errs.OrNil(); err != nil {
 		return spec, err
@@ -272,19 +274,11 @@ func checkFields(spec v1alpha1.PanelSettingsSpec) validation.Errors {
 		errs["kubeApiUserQps"] = fmt.Sprintf("must be between %d and %d per second",
 			minKubeAPIUserQPS, maxKubeAPIUserQPS)
 	}
-	for _, f := range []struct {
-		field, text string
-		max         int
-	}{
-		{"legalNotice", spec.LegalNotice, maxLegalLength},
-		{"privacyPolicy", spec.PrivacyPolicy, maxLegalLength},
-		{"brandName", spec.BrandName, maxBrandName},
-		{"brandTagline", spec.BrandTagline, maxBrandTagline},
-	} {
-		if n := len([]rune(f.text)); n > f.max {
-			errs[f.field] = fmt.Sprintf("too long (%d of %d characters)", n, f.max)
-		}
-	}
+	errs.MaxLength("legalNotice", spec.LegalNotice, maxLegalLength)
+	errs.MaxLength("privacyPolicy", spec.PrivacyPolicy, maxLegalLength)
+	errs.MaxLength("brandName", spec.BrandName, maxBrandName)
+	errs.MaxLength("brandTagline", spec.BrandTagline, maxBrandTagline)
+	errs.MaxLength("oidc.name", spec.OIDC.Name, maxOIDCName)
 	if err := speedtest.CheckServer(spec.SpeedtestServer); err != nil {
 		errs["speedtestServer"] = err.Error()
 	}

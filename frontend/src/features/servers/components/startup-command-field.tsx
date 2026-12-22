@@ -1,4 +1,4 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SelectInput } from "@/base/components/fields"
 import { Textarea } from "@/components/ui/textarea"
 import { pickedCommand, type StartupChoice } from "@/features/servers/lib/startup"
 import type { EggSpec } from "@/lib/types"
@@ -24,32 +24,21 @@ export function StartupCommandField({
     ...(egg?.startupCommands ?? []).map((c) => ({ value: c.name, label: c.name })),
     ...(isAdmin || custom ? [{ value: "custom", label: "Custom startup" }] : []),
   ]
-  const pick = (name: string | null) =>
-    name &&
-    onChange(
-      name === "custom"
-        ? { ...value, startup: value.startup || picked?.command || "" }
-        : { startup: "", startupName: name },
-    )
   return (
     <div className="space-y-3">
-      <Select
+      <SelectInput
+        aria-label="Startup command"
         items={commands}
         value={custom ? "custom" : (picked?.name ?? null)}
-        onValueChange={pick}
+        onChange={(name) =>
+          onChange(
+            name === "custom"
+              ? { ...value, startup: value.startup || picked?.command || "" }
+              : { startup: "", startupName: name },
+          )
+        }
         disabled={!isAdmin && custom}
-      >
-        <SelectTrigger className="w-full" aria-label="Startup command">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {commands.map((c) => (
-            <SelectItem key={c.value} value={c.value}>
-              {c.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       <Textarea
         aria-label="Command"
         value={custom ? value.startup : (picked?.command ?? "")}

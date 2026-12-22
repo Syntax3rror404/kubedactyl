@@ -66,7 +66,7 @@ func transferFixture(t *testing.T) (*Ops, client.Client, *v1alpha1.GameServer) {
 				return c.Delete(ctx, obj, opts...)
 			},
 		}).Build()
-	return &Ops{Client: c, Reader: c}, c, gs
+	return &Ops{Client: c, Reader: c, Trigger: func(string, string) {}}, c, gs
 }
 
 func TestTransferMovesServerAndVolume(t *testing.T) {

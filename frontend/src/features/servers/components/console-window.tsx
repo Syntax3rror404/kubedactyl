@@ -1,11 +1,30 @@
-import { useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { ChevronRightIcon, SendHorizonalIcon } from "lucide-react"
+import type { ITerminalOptions, Terminal as XTerm } from "@xterm/xterm"
 import { toast } from "sonner"
 
+import { Terminal } from "@/base/components/terminal"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
-import { Terminal } from "@/features/servers/components/terminal"
-import type { useConsole } from "@/features/servers/hooks/use-console"
+import type { ConsoleEvent, useConsole } from "@/features/servers/hooks/use-console"
 import { cn } from "@/lib/utils"
+
+const options: ITerminalOptions & { fontSize: number } = {
+  convertEol: true,
+  disableStdin: true,
+  cursorBlink: false,
+  cursorStyle: "underline",
+  cursorInactiveStyle: "none",
+  fontSize: 13,
+  lineHeight: 1.35,
+  scrollback: 10000,
+}
+
+// The output lines by kind: the panel's own messages get its name, the install log is dimmed.
+const lines: Partial<Record<ConsoleEvent["event"], (text: string) => string>> = {
+  "console output": (text) => text,
+  "install output": (text) => `\x1b[2m${text}\x1b[0m`,
+  "daemon message": (text) => `\x1b[1;36m[Kubedactyl]\x1b[0m ${text}`,
+}
 
 /** Terminal window: title bar with connection state, output and command line (`blocked` says why it is off). */
 export function ConsoleWindow({
@@ -17,6 +36,18 @@ export function ConsoleWindow({
   console: ReturnType<typeof useConsole>
   blocked?: string
 }) {
+  const { subscribe } = c
+  const connect = useCallback(
+    (t: XTerm) =>
+      subscribe(
+        (ev) => {
+          const line = lines[ev.event]
+          if (line) t.writeln(line(ev.args?.[0] ?? ""))
+        },
+        () => t.reset(),
+      ),
+    [subscribe],
+  )
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-zinc-50 shadow-sm dark:bg-zinc-950">
       <div className="flex items-center gap-2 border-b bg-background/60 px-4 py-2.5 backdrop-blur">
@@ -37,7 +68,7 @@ export function ConsoleWindow({
         </span>
       </div>
       <div className="h-[60vh] min-h-96 px-3 py-2">
-        <Terminal subscribe={c.subscribe} />
+        <Terminal options={options} connect={connect} />
       </div>
       <CommandInput blocked={blocked} onSend={c.sendCommand} />
     </div>

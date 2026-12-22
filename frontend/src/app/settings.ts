@@ -1,5 +1,5 @@
 // What this app adds to the shared settings page (base/features/settings): its settings in the form and its cards
-// around the base's (branding, legal texts, security, single sign-on, upgrades, versions).
+// next to the base's (branding, legal texts, security, single sign-on, upgrades, versions).
 
 import type { PanelSettings, UpdateSettingsRequest } from "@/base/lib/types"
 import { AddressCard } from "@/features/settings/address-card"
@@ -28,13 +28,22 @@ export function appSettingsDraft(s: PanelSettings) {
   } satisfies UpdateSettingsRequest
 }
 
-/** The app's cards: after the branding, in the security card (around the lifetimes) and after single sign-on. */
+/**
+ * The app's cards: in the General tab after the branding, in the security card (around the lifetimes) and in tabs of
+ * its own between Sign-in and Updates.
+ */
 export const settingsCards = {
-  top: [NoticeCard, AddressCard, StorageClassesCard, PoolsCard, EggLibrariesCard],
+  general: [NoticeCard],
   security: {
     description: "Network isolation, lifetimes of sign-ins and API tokens, subusers and the API docs.",
     before: [IsolationField],
     after: [SubusersField],
   },
-  bottom: [KubeApiCard],
+  tabs: [
+    {
+      value: "servers",
+      label: "Servers",
+      cards: [AddressCard, StorageClassesCard, PoolsCard, EggLibrariesCard, KubeApiCard],
+    },
+  ],
 }

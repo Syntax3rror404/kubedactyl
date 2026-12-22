@@ -9,6 +9,8 @@ import type {
   CreatedToken,
   CreateInviteRequest,
   CreateUserRequest,
+  DirectoryListing,
+  FilesSession,
   InviteDetails,
   InviteView,
   LegalTexts,
@@ -170,10 +172,41 @@ export const baseApi = {
     get: () => request<PanelSettings>("GET", "/settings"),
     update: (body: UpdateSettingsRequest) => request<PanelSettings>("PUT", "/settings", body),
   },
+  /**
+   * File manager. The app has one or more places with files, each behind an API path of its own (`path`, for example
+   * "/servers/paper/files"); below it the routes are the same. Every call but the session needs the file container.
+   */
+  files: {
+    /** State of the file container; does not start it and does not count as activity. */
+    getSession: (path: string) => request<FilesSession>("GET", `${path}/session`),
+    /** Starts the file container if needed. */
+    openSession: (path: string) => request<FilesSession>("POST", `${path}/session`),
+    list: (path: string, directory: string) => request<DirectoryListing>("GET", `${path}/list?${q({ directory })}`),
+    read: (path: string, file: string) =>
+      request<string>("GET", `${path}/contents?${q({ file })}`, undefined, undefined, "text"),
+    write: (path: string, file: string, content: string) =>
+      request<void>("POST", `${path}/write?${q({ file })}`, content),
+    createFolder: (path: string, root: string, folder: string) =>
+      request<void>("POST", `${path}/create-folder`, { root, name: folder }),
+    delete: (path: string, root: string, files: string[]) => request<void>("POST", `${path}/delete`, { root, files }),
+    rename: (path: string, root: string, from: string, to: string) =>
+      request<void>("PUT", `${path}/rename`, { root, from, to }),
+    compress: (path: string, root: string, files: string[]) =>
+      request<void>("POST", `${path}/compress`, { root, files }),
+    decompress: (path: string, root: string, file: string) =>
+      request<void>("POST", `${path}/decompress`, { root, file }),
+    upload: (path: string, directory: string, files: File[]) => {
+      const form = new FormData()
+      files.forEach((f) => form.append("files", f, f.name))
+      return request<void>("POST", `${path}/upload?${q({ directory })}`, form)
+    },
+  },
 }
 
 /** Links the browser opens itself; no request is made here. */
 export const baseUrls = {
   /** Sign-in through the identity provider (a browser redirect), returning to next afterwards. */
   oidcStart: (next: string) => `/api/auth/oidc/start?${q({ next })}`,
+  /** Download of a file behind a files path (see baseApi.files). */
+  fileDownload: (path: string, file: string) => `/api${path}/download?${q({ file })}`,
 }

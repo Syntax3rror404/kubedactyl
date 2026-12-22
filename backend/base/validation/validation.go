@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	k8svalidation "k8s.io/apimachinery/pkg/util/validation"
 )
 
 // Error is implemented by every validation error with field messages (Errors and the field errors of the app).
@@ -41,6 +43,29 @@ func (e Errors) MaxLength(field, value string, n int) {
 func (e Errors) OneOf(field, value string, allowed ...string) {
 	if value != "" && !slices.Contains(allowed, value) {
 		e[field] = "must be one of: " + strings.Join(allowed, ", ")
+	}
+}
+
+// DNSLabel notes a value that is no DNS label (a host name, a namespace typed in, a name that becomes a label): at most
+// 63 lower case letters, digits and dashes.
+func (e Errors) DNSLabel(field, value string) {
+	if len(k8svalidation.IsDNS1123Label(value)) > 0 {
+		e[field] = "Lower case letters, digits and dashes."
+	}
+}
+
+// DNSSubdomain notes a value that is no DNS subdomain (the name of most Kubernetes objects): lower case letters,
+// digits, dashes and dots.
+func (e Errors) DNSSubdomain(field, value string) {
+	if len(k8svalidation.IsDNS1123Subdomain(value)) > 0 {
+		e[field] = "Lower case letters, digits, dashes and dots."
+	}
+}
+
+// Namespace notes a value that is no namespace name; forms offer the namespaces to pick from.
+func (e Errors) Namespace(field, value string) {
+	if len(k8svalidation.IsDNS1123Label(value)) > 0 {
+		e[field] = "Pick a namespace."
 	}
 }
 

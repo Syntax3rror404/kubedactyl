@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { FileKeyIcon, KeyRoundIcon, LinkIcon, ShieldCheckIcon, UserCheckIcon } from "lucide-react"
+import { FileKeyIcon, KeyRoundIcon, LinkIcon, ShieldCheckIcon, UserCheckIcon, type LucideIcon } from "lucide-react"
 
 import { CopyButton } from "@/base/components/copy-button"
 import { DetailList } from "@/base/components/detail-list"
@@ -26,6 +26,32 @@ function Cert({ cert }: { cert: CertInfo }) {
     <span title={`Issuer: ${cert.issuer}`}>
       {cert.subject} · <span className={days < 30 ? "text-warning" : ""}>expires in {plural(days, "day")}</span>
     </span>
+  )
+}
+
+/** One card of the "Access" section. */
+function IdentityCard({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+  children: React.ReactNode
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Icon className="size-4" />
+          {title}
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">{children}</CardContent>
+    </Card>
   )
 }
 
@@ -65,30 +91,21 @@ export function ConnectionCard({ id }: { id: ClusterIdentity }) {
   ])
   if (id.tls.ca) rows.push(["CA", <Cert key="ca" cert={id.tls.ca} />])
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <LinkIcon className="size-4" />
-          Connection
-        </CardTitle>
-        <CardDescription>How the panel talks to the Kubernetes API.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <DetailList rows={rows} />
-        {kc && kc.contexts.length > 1 && (
-          <div className="space-y-1.5">
-            <div className="text-xs text-muted-foreground">Contexts in this kubeconfig</div>
-            <div className="flex flex-wrap gap-1.5">
-              {kc.contexts.map((c) => (
-                <Badge key={c} variant={c === kc.context ? "default" : "outline"}>
-                  {c}
-                </Badge>
-              ))}
-            </div>
+    <IdentityCard icon={LinkIcon} title="Connection" description={"How the panel talks to the Kubernetes API."}>
+      <DetailList rows={rows} />
+      {kc && kc.contexts.length > 1 && (
+        <div className="space-y-1.5">
+          <div className="text-xs text-muted-foreground">Contexts in this kubeconfig</div>
+          <div className="flex flex-wrap gap-1.5">
+            {kc.contexts.map((c) => (
+              <Badge key={c} variant={c === kc.context ? "default" : "outline"}>
+                {c}
+              </Badge>
+            ))}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
+    </IdentityCard>
   )
 }
 
@@ -103,44 +120,39 @@ export function AuthCard({ id }: { id: ClusterIdentity }) {
   if (a.clientCertificate) rows.push(["Certificate", <Cert key="cert" cert={a.clientCertificate} />])
   if (a.impersonating) rows.push(["Impersonating", a.impersonating])
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <KeyRoundIcon className="size-4" />
-          Authentication
-        </CardTitle>
-        <CardDescription>Credentials are resolved by the panel; secret values are never shown.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <DetailList rows={rows} />
-        {a.execArgs && a.execArgs.length > 2 && (
-          <div className="space-y-1 rounded-lg bg-muted/50 p-3 font-mono text-[11px] leading-relaxed break-all text-muted-foreground">
-            <FileKeyIcon className="mb-1 size-3.5" />
-            {a.execCommand} {a.execArgs.join(" ")}
-          </div>
-        )}
-        <div className="space-y-2 border-t pt-4">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <UserCheckIcon className="size-4" />
-            Authenticated as
-          </div>
-          {id.subject ? (
-            <>
-              <div className="text-sm">{id.subject.username}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {id.subject.groups.map((g) => (
-                  <Badge key={g} variant="secondary">
-                    {g}
-                  </Badge>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="text-xs text-muted-foreground">SelfSubjectReview failed: {id.subjectError}</p>
-          )}
+    <IdentityCard
+      icon={KeyRoundIcon}
+      title="Authentication"
+      description={"Credentials are resolved by the panel; secret values are never shown."}
+    >
+      <DetailList rows={rows} />
+      {a.execArgs && a.execArgs.length > 2 && (
+        <div className="space-y-1 rounded-lg bg-muted/50 p-3 font-mono text-[11px] leading-relaxed break-all text-muted-foreground">
+          <FileKeyIcon className="mb-1 size-3.5" />
+          {a.execCommand} {a.execArgs.join(" ")}
         </div>
-      </CardContent>
-    </Card>
+      )}
+      <div className="space-y-2 border-t pt-4">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <UserCheckIcon className="size-4" />
+          Authenticated as
+        </div>
+        {id.subject ? (
+          <>
+            <div className="text-sm">{id.subject.username}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {id.subject.groups.map((g) => (
+                <Badge key={g} variant="secondary">
+                  {g}
+                </Badge>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">SelfSubjectReview failed: {id.subjectError}</p>
+        )}
+      </div>
+    </IdentityCard>
   )
 }
 
@@ -148,35 +160,28 @@ export function AuthCard({ id }: { id: ClusterIdentity }) {
 export function PermissionsCard({ id }: { id: ClusterIdentity }) {
   const missing = id.permissions.filter((p) => !p.allowed).length
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheckIcon className="size-4" />
-          Permissions
-        </CardTitle>
-        <CardDescription>
-          {missing === 0
-            ? "Everything the panel needs is allowed."
-            : `${plural(missing, "required permission")} missing.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="divide-y rounded-xl border">
-          {id.permissions.map((p) => (
-            <div key={p.label} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <CheckStatusIcon status={p.allowed ? "ok" : "error"} className="size-4" />
-              <div className="min-w-0 flex-1">
-                <div>{p.label}</div>
-                <code className="block truncate text-[11px] text-muted-foreground">
-                  {p.verb} {p.group ? `${p.group}/` : ""}
-                  {p.resource}
-                  {p.namespace ? ` -n ${p.namespace}` : ""}
-                </code>
-              </div>
+    <IdentityCard
+      icon={ShieldCheckIcon}
+      title="Permissions"
+      description={
+        missing === 0 ? "Everything the panel needs is allowed." : `${plural(missing, "required permission")} missing.`
+      }
+    >
+      <div className="divide-y rounded-xl border">
+        {id.permissions.map((p) => (
+          <div key={p.label} className="flex items-center gap-3 px-3 py-2 text-sm">
+            <CheckStatusIcon status={p.allowed ? "ok" : "error"} className="size-4" />
+            <div className="min-w-0 flex-1">
+              <div>{p.label}</div>
+              <code className="block truncate text-[11px] text-muted-foreground">
+                {p.verb} {p.group ? `${p.group}/` : ""}
+                {p.resource}
+                {p.namespace ? ` -n ${p.namespace}` : ""}
+              </code>
             </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+          </div>
+        ))}
+      </div>
+    </IdentityCard>
   )
 }

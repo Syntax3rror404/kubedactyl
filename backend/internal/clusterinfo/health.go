@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -14,6 +13,7 @@ import (
 	"app/api/v1alpha1"
 	"app/base/auth"
 	"app/base/checks"
+	"app/base/guard"
 	"app/internal/appsettings"
 	"app/internal/tenancy"
 )
@@ -87,7 +87,7 @@ func (s *Service) ForgetHealth() {
 //  4. Settings with the identity provider they name, and the storage classes.
 func (s *Service) gatherHealth(ctx context.Context) healthInputs {
 	in := healthInputs{guarded: tenancy.TenantRole != "", policy: s.AdmissionPolicy}
-	var wg sync.WaitGroup
+	var wg guard.Group
 	// 1. API groups
 	wg.Go(func() { s.readAPIGroups(ctx, &in) })
 	// 2. Permissions and nodes

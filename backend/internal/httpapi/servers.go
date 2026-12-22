@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"slices"
-	"sort"
 	"strings"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -32,17 +31,22 @@ func serverOf(r *http.Request) (*v1alpha1.GameServer, bool) {
 	return gs, ok
 }
 
-// loadServer returns the server of the path that the caller may access (findServer).
-func (a *API) loadServer(w http.ResponseWriter, r *http.Request) (*v1alpha1.GameServer, bool) {
-	if gs, ok := serverOf(r); ok {
-		return gs, true
+// serverHandler answers a request for one server.
+type serverHandler func(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer)
+
+// forServer runs h with the server of the path, when the caller may access it (findServer).
+func (a *API) forServer(h serverHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		gs, ok := serverOf(r)
+		if !ok {
+			var err error
+			if gs, err = a.findServer(r, r.PathValue("server")); err != nil {
+				a.Fail(w, r, err)
+				return
+			}
+		}
+		h(w, r, gs)
 	}
-	gs, err := a.findServer(r, r.PathValue("server"))
-	if err != nil {
-		a.Fail(w, r, err)
-		return nil, false
-	}
-	return gs, true
 }
 
 // listServers godoc
@@ -67,13 +71,13 @@ func (a *API) listServers(w http.ResponseWriter, r *http.Request) {
 	list.Items = slices.DeleteFunc(list.Items, func(gs v1alpha1.GameServer) bool {
 		return accessTo(p, &gs) == accessNone
 	})
-	eggs := a.eggsByName(w, r)
-	domain := a.externalDomain(w, r)
+	eggs := a.eggsByName(r.Context())
+	domain := a.externalDomain(r.Context())
 	for i := range list.Items {
 		visibleServer(p, &list.Items[i], eggs[list.Items[i].Spec.EggRef], domain)
 	}
-	sort.Slice(list.Items, func(i, j int) bool {
-		return strings.ToLower(list.Items[i].Spec.DisplayName) < strings.ToLower(list.Items[j].Spec.DisplayName)
+	slices.SortFunc(list.Items, func(a, b v1alpha1.GameServer) int {
+		return strings.Compare(strings.ToLower(a.Spec.DisplayName), strings.ToLower(b.Spec.DisplayName))
 	})
 	api.JSON(w, http.StatusOK, GameServerList{Items: list.Items})
 }
@@ -88,23 +92,15 @@ func (a *API) listServers(w http.ResponseWriter, r *http.Request) {
 //	@Failure	404		{object}	api.ErrorResponse
 //	@Security	BearerAuth
 //	@Router		/servers/{server} [get]
-func (a *API) getServer(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	var e *v1alpha1.Egg // stays nil when the egg cannot be read: users then see no variables
-	if found, err := a.Eggs.Get(r.Context(), gs.Spec.EggRef); err == nil {
-		e = found
-	}
-	visibleServer(api.PrincipalOf(r), gs, e, a.externalDomain(w, r))
-	api.JSON(w, http.StatusOK, gs)
+func (a *API) getServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
+	e, _ := a.Eggs.Get(r.Context(), gs.Spec.EggRef) // empty when it cannot be read: users then see no variables
+	api.JSON(w, http.StatusOK, visibleServer(api.PrincipalOf(r), gs, e, a.externalDomain(r.Context())))
 }
 
 // externalDomain is shown to users instead of the load balancer IP (read on every poll, so from
 // the settings cache).
-func (a *API) externalDomain(w http.ResponseWriter, r *http.Request) string {
-	set, err := a.Settings.Current(r.Context())
+func (a *API) externalDomain(ctx context.Context) string {
+	set, err := a.Settings.Current(ctx)
 	if err != nil {
 		a.Log.Warn("reading panel settings", "err", err)
 		return ""
@@ -121,11 +117,6 @@ func (a *API) externalDomain(w http.ResponseWriter, r *http.Request) string {
 //	@Success		204
 //	@Security		BearerAuth
 //	@Router			/servers/{server} [delete]
-func (a *API) deleteServer(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	err := a.Client.Delete(r.Context(), gs)
-	a.Done(w, r, err, "server deleted", "server", gs.Name)
+func (a *API) deleteServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
+	a.Done(w, r, a.Client.Delete(r.Context(), gs), "server deleted", "server", gs.Name)
 }

@@ -2,11 +2,11 @@ import { MoonIcon, PlayIcon } from "lucide-react"
 
 import { ProgressStripe } from "@/base/components/callout"
 import { plural } from "@/base/lib/format"
+import type { useFilesSession } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import type { useFilesSession } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
 // Re-attaching the volume after a stop can take over a minute; a start that runs longer likely hangs.
@@ -63,9 +63,7 @@ export function FilesSessionGate({
             <>
               <MoonIcon className="size-6 text-muted-foreground" />
               <p className="font-medium">The file container was stopped</p>
-              <p className="text-sm text-muted-foreground">
-                It stops after {idle} without file activity so idle servers don't keep pods running.
-              </p>
+              <p className="text-sm text-muted-foreground">It stops after {idle} without file activity.</p>
               <Button size="sm" onClick={files.restart}>
                 <PlayIcon />
                 Start again

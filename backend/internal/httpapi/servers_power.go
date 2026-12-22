@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 
+	"app/api/v1alpha1"
 	"app/base/api"
 	"app/base/validation"
 )
@@ -49,22 +50,13 @@ type SuspendRequest struct {
 //	@Success		204
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/power [post]
-func (a *API) sendPower(w http.ResponseWriter, r *http.Request) {
+func (a *API) sendPower(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req PowerRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	if err := a.Ops.Power(r.Context(), gs, req.Signal); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "power action sent", "server", gs.Name, "signal", req.Signal)
-	a.Trigger(gs.Namespace, gs.Name)
-	w.WriteHeader(http.StatusNoContent)
+	err := a.Ops.Power(r.Context(), gs, req.Signal)
+	a.Done(w, r, err, "power action sent", "server", gs.Name, "signal", req.Signal)
 }
 
 // sendCommand godoc
@@ -78,13 +70,9 @@ func (a *API) sendPower(w http.ResponseWriter, r *http.Request) {
 //	@Failure	409	{object}	api.ErrorResponse	"server is not running"
 //	@Security	BearerAuth
 //	@Router		/servers/{server}/command [post]
-func (a *API) sendCommand(w http.ResponseWriter, r *http.Request) {
+func (a *API) sendCommand(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req CommandRequest
 	if !a.Decode(w, r, &req) {
-		return
-	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
 		return
 	}
 	err := a.Ops.Command(r.Context(), gs, req.Command)
@@ -101,18 +89,8 @@ func (a *API) sendCommand(w http.ResponseWriter, r *http.Request) {
 //	@Success		204
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/reinstall [post]
-func (a *API) reinstallServer(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	if err := a.Ops.Reinstall(r.Context(), gs); err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "server reinstall started", "server", gs.Name)
-	a.Trigger(gs.Namespace, gs.Name)
-	w.WriteHeader(http.StatusNoContent)
+func (a *API) reinstallServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
+	a.Done(w, r, a.Ops.Reinstall(r.Context(), gs), "server reinstall started", "server", gs.Name)
 }
 
 // suspendServer godoc
@@ -127,13 +105,9 @@ func (a *API) reinstallServer(w http.ResponseWriter, r *http.Request) {
 //	@Success		200		{object}	v1alpha1.GameServer
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/suspend [post]
-func (a *API) suspendServer(w http.ResponseWriter, r *http.Request) {
+func (a *API) suspendServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req SuspendRequest
 	if !a.Decode(w, r, &req) {
-		return
-	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
 		return
 	}
 	if err := a.Ops.Suspend(r.Context(), gs, req.Suspended); err != nil {
@@ -141,6 +115,5 @@ func (a *API) suspendServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.Audit(r, "server suspension changed", "server", gs.Name, "suspended", req.Suspended)
-	a.Trigger(gs.Namespace, gs.Name)
 	api.JSON(w, http.StatusOK, gs)
 }

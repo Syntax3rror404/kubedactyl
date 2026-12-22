@@ -1,6 +1,5 @@
-import { FeaturePrompt } from "@/features/servers/egg-features/feature-prompt"
-import { useConsoleMatch, type Subscribe } from "@/features/servers/egg-features/use-console-match"
-import type { GameServer } from "@/lib/types"
+import { FeaturePrompt, type FeatureProps } from "@/features/servers/egg-features/feature-prompt"
+import { useConsoleMatch } from "@/features/servers/egg-features/use-console-match"
 
 // The patterns of the egg features in Pterodactyl and Pelican (case-insensitive substrings).
 const pidPatterns = [
@@ -13,15 +12,8 @@ const pidPatterns = [
 ]
 const diskPatterns = ["steamcmd needs 250mb of free disk space to update", "0x202 after update job"]
 
-interface NoticeProps {
-  server: GameServer
-  subscribe: Subscribe
-  running: boolean
-  isAdmin: boolean
-}
-
 /** Egg feature "pid_limit": the server could not create threads (memory or process limit). */
-export function PidLimitNotice({ server, subscribe, running, isAdmin }: NoticeProps) {
+export function PidLimitNotice({ server, subscribe, running, isAdmin }: FeatureProps) {
   const { open, dismiss } = useConsoleMatch(server.metadata.name, subscribe, pidPatterns, running)
   return (
     <FeaturePrompt
@@ -45,7 +37,7 @@ export function PidLimitNotice({ server, subscribe, running, isAdmin }: NoticePr
 }
 
 /** Egg feature "steam_disk_space": SteamCMD ran out of disk space. */
-export function SteamDiskSpaceNotice({ server, subscribe, running, isAdmin }: NoticeProps) {
+export function SteamDiskSpaceNotice({ server, subscribe, running, isAdmin }: FeatureProps) {
   const { open, dismiss } = useConsoleMatch(server.metadata.name, subscribe, diskPatterns, running)
   return (
     <FeaturePrompt

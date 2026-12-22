@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"k8s.io/apimachinery/pkg/api/resource"
-	"k8s.io/utils/ptr"
 
 	"app/api/v1alpha1"
 	"app/base/api"
@@ -99,11 +98,7 @@ type podMetrics struct {
 //	@Success		200		{object}	ServerStats
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/stats [get]
-func (a *API) getServerStats(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) getServerStats(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	st := ServerStats{Phase: gs.Status.Phase, DiskBytes: a.diskUsage(r.Context(), gs)}
 	if gs.Status.PodUID != "" {
 		if gs.Status.StartedAt != nil {
@@ -132,10 +127,10 @@ func (a *API) gamePodUsage(ctx context.Context, gs *v1alpha1.GameServer) (cpuMil
 				continue
 			}
 			if q, err := resource.ParseQuantity(ct.Usage["cpu"]); err == nil {
-				u.cpuMillis = ptr.To(q.MilliValue())
+				u.cpuMillis = new(q.MilliValue())
 			}
 			if q, err := resource.ParseQuantity(ct.Usage["memory"]); err == nil {
-				u.memoryBytes = ptr.To(q.Value())
+				u.memoryBytes = new(q.Value())
 			}
 		}
 		return u, nil

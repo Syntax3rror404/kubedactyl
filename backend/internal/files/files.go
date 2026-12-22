@@ -7,7 +7,7 @@ import (
 	"errors"
 	"io"
 	"path"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -72,8 +72,7 @@ func (m *Manager) run(
 	cmd := append([]string{"sh", "-c", gameserver.PathScript + script, scriptName(ctx)}, args...)
 	pod := gameserver.FilesPodName(ref.Name)
 	err := m.Kube.Exec(ctx, ref.Namespace, pod, gameserver.FilesContainerName, cmd, stdin, stdout)
-	var exitErr *kube.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*kube.ExitError](err); ok {
 		switch exitErr.Code {
 		case 3:
 			return ErrNotFound
@@ -119,11 +118,14 @@ func (m *Manager) List(ctx context.Context, ref Ref, dir string, denylist []stri
 	entries := parseListing(out, func(name string) bool {
 		return denied(path.Join(real, name), denylist)
 	})
-	sort.Slice(entries, func(i, j int) bool {
-		if entries[i].IsDir != entries[j].IsDir {
-			return entries[i].IsDir
+	slices.SortFunc(entries, func(a, b Entry) int {
+		if a.IsDir != b.IsDir {
+			if a.IsDir {
+				return -1
+			}
+			return 1
 		}
-		return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
 	return entries, nil
 }

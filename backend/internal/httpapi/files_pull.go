@@ -3,7 +3,6 @@ package httpapi
 import (
 	"net/http"
 
-	"app/base/api"
 	"app/base/validation"
 	"app/internal/files"
 )
@@ -37,24 +36,11 @@ func (req PullFileRequest) Validate() error {
 //	@Failure		422		{object}	api.ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/files/pull [post]
-func (a *API) pullFile(w http.ResponseWriter, r *http.Request) {
+func (a *API) pullFile(w http.ResponseWriter, r *http.Request, ref files.Ref, deny []string) {
 	var req PullFileRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
-	deny, ok := a.denylist(w, r, gs)
-	if !ok {
-		return
-	}
-	job, err := a.Files.StartPull(files.RefOf(gs), req.URL, cleanDir(req.Directory), req.Filename, deny)
-	if err != nil {
-		a.Fail(w, r, err)
-		return
-	}
-	a.Audit(r, "download started", "server", gs.Name, "url", req.URL, "file", job.Label)
-	api.JSON(w, http.StatusAccepted, job)
+	job, err := a.Files.StartPull(ref, req.URL, cleanDir(req.Directory), req.Filename, deny)
+	a.jobStarted(w, r, job, err, "download started", "server", ref.Name, "url", req.URL, "file", job.Label)
 }

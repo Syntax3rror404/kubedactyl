@@ -4,25 +4,23 @@ import {
   HardDriveIcon,
   MemoryStickIcon,
   PlusIcon,
-  SearchIcon,
   ServerIcon,
   UploadIcon,
   ZapIcon,
 } from "lucide-react"
 import { Link } from "react-router"
 
-import { MetricTile } from "@/base/components/metric-tile"
-import { EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
+import { MetricTile, MetricTiles } from "@/base/components/metric-tile"
+import { CardGrid, EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
+import { SearchInput } from "@/base/components/search-input"
 import { useAuth } from "@/base/hooks/use-auth"
 import { PageHeader } from "@/base/layout/page-header"
 import { userName } from "@/base/lib/format"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { ServerCard } from "@/features/dashboard/server-card"
 import { filterServers, isActive, type ServerFilterState, type StatusFilter } from "@/features/dashboard/server-filter"
 import { formatMiB } from "@/lib/format"
 import { useClusterInfo, useEggs, useServers } from "@/lib/queries"
-import { cn } from "@/lib/utils"
 
 /** /: the servers the user may see as cards with live usage; search and status filter from 7 servers on. */
 export function DashboardPage() {
@@ -49,11 +47,11 @@ export function DashboardPage() {
         actions={
           isAdmin && (
             <>
-              <Link to="/eggs" className={cn(buttonVariants({ variant: "outline" }))}>
+              <Link to="/eggs" className={buttonVariants({ variant: "outline" })}>
                 <UploadIcon />
                 Import egg
               </Link>
-              <Link to="/servers/new" className={cn(buttonVariants())}>
+              <Link to="/servers/new" className={buttonVariants()}>
                 <PlusIcon />
                 New server
               </Link>
@@ -62,7 +60,7 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <MetricTiles>
         <MetricTile icon={<ServerIcon />} label="Servers" value={tile(() => String(list.length))} />
         <MetricTile icon={<ZapIcon />} label="Running" value={tile(() => `${running} / ${list.length}`)} accent />
         <MetricTile icon={<MemoryStickIcon />} label="Memory allocated" value={tile(() => total("memoryMiB"))} />
@@ -76,7 +74,7 @@ export function DashboardPage() {
         ) : (
           <MetricTile icon={<HardDriveIcon />} label="Disk allocated" value={tile(() => total("diskMiB"))} />
         )}
-      </div>
+      </MetricTiles>
 
       <QueryState
         query={servers}
@@ -95,11 +93,11 @@ export function DashboardPage() {
             {shown.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">No server matches the filter.</p>
             ) : (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <CardGrid>
                 {shown.map((gs) => (
                   <ServerCard key={gs.metadata.uid} server={gs} egg={eggByName.get(gs.spec.eggRef)} />
                 ))}
-              </div>
+              </CardGrid>
             )}
           </div>
         )}
@@ -128,7 +126,7 @@ function EmptyServers({ hasEggs, isAdmin }: { hasEggs: boolean; isAdmin: boolean
           : "Import a Pterodactyl or Pelican egg first, then create a server from it."
       }
     >
-      <Link to={hasEggs ? "/servers/new" : "/eggs"} className={cn(buttonVariants())}>
+      <Link to={hasEggs ? "/servers/new" : "/eggs"} className={buttonVariants()}>
         {hasEggs ? <PlusIcon /> : <UploadIcon />}
         {hasEggs ? "Create server" : "Import an egg"}
       </Link>
@@ -154,16 +152,11 @@ function ServerFilter({
 }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <InputGroup className="sm:max-w-xs">
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          placeholder="Search name, egg or owner…"
-          value={value.query}
-          onChange={(e) => onChange({ ...value, query: e.target.value })}
-        />
-      </InputGroup>
+      <SearchInput
+        value={value.query}
+        onChange={(query) => onChange({ ...value, query })}
+        placeholder="Search name, egg or owner"
+      />
       <div className="flex gap-1 rounded-lg border bg-muted/40 p-1">
         {options.map((o) => (
           <Button

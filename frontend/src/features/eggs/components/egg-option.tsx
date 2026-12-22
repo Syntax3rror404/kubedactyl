@@ -20,7 +20,7 @@ export function EggOption({ egg, selected, onSelect }: { egg: Egg; selected: boo
       <div className="min-w-0">
         <div className="truncate text-sm font-medium">{egg.spec.displayName}</div>
         <div className="truncate text-xs text-muted-foreground">
-          {plural(egg.spec.dockerImages.length, "image")} · {egg.spec.source?.format}
+          {plural(egg.spec.dockerImages.length, "image")} · {egg.spec.source?.format || "Local"}
         </div>
       </div>
       {selected && <CheckIcon className="absolute top-2 right-2 size-4 text-primary" />}

@@ -1,9 +1,9 @@
+import { FormField, TextField } from "@/base/components/fields"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { SuggestionChip } from "@/features/eggs/components/editor/list-input"
+import { SuggestionChip } from "@/features/eggs/components/editor/suggestion-chip"
 import { envFromName, type FieldErrors } from "@/features/eggs/lib/egg-draft"
 import type { EggVariable } from "@/lib/types"
 
@@ -40,54 +40,52 @@ export function VariableEditor({
   const p = `variables.${index}.`
   return (
     <div className="grid gap-4 border-t p-4 sm:grid-cols-2">
-      <Field data-invalid={!!errors[p + "name"]}>
-        <FieldLabel htmlFor={`var-${index}-name`}>Name</FieldLabel>
-        <Input
-          id={`var-${index}-name`}
-          value={v.name}
-          onChange={(e) => {
-            // The environment variable follows the name until it is edited by hand.
-            const follow = !v.envVariable || v.envVariable === envFromName(v.name)
-            onChange({ name: e.target.value, ...(follow ? { envVariable: envFromName(e.target.value) } : {}) })
-          }}
-          placeholder="Server Jar File"
-        />
-        {errors[p + "name"] && <FieldError>{errors[p + "name"]}</FieldError>}
-      </Field>
-      <Field data-invalid={!!errors[p + "envVariable"]}>
-        <FieldLabel htmlFor={`var-${index}-env`}>Environment variable</FieldLabel>
-        <Input
-          id={`var-${index}-env`}
-          className="font-mono"
-          value={v.envVariable}
-          onChange={(e) => onChange({ envVariable: e.target.value })}
-          placeholder="SERVER_JARFILE"
-        />
-        {errors[p + "envVariable"] ? (
-          <FieldError>{errors[p + "envVariable"]}</FieldError>
-        ) : (
-          <FieldDescription>Used as {`{{${v.envVariable || "NAME"}}}`} in the startup command.</FieldDescription>
+      <TextField
+        id={`var-${index}-name`}
+        label="Name"
+        placeholder="Server Jar File"
+        value={v.name}
+        onChange={(name) => {
+          // The environment variable follows the name until it is edited by hand.
+          const follow = !v.envVariable || v.envVariable === envFromName(v.name)
+          onChange({ name, ...(follow ? { envVariable: envFromName(name) } : {}) })
+        }}
+        error={errors[p + "name"]}
+      />
+      <FormField
+        id={`var-${index}-env`}
+        label="Environment variable"
+        hint={`Used as {{${v.envVariable || "NAME"}}} in the startup command.`}
+        error={errors[p + "envVariable"]}
+      >
+        {(control) => (
+          <Input
+            {...control}
+            className="font-mono"
+            value={v.envVariable}
+            onChange={(e) => onChange({ envVariable: e.target.value })}
+            placeholder="SERVER_JARFILE"
+          />
         )}
-      </Field>
-      <Field className="sm:col-span-2">
-        <FieldLabel htmlFor={`var-${index}-desc`}>Description</FieldLabel>
-        <Textarea
-          id={`var-${index}-desc`}
-          rows={2}
-          value={v.description ?? ""}
-          onChange={(e) => onChange({ description: e.target.value })}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`var-${index}-default`}>Default value</FieldLabel>
-        <Input
-          id={`var-${index}-default`}
-          value={v.defaultValue ?? ""}
-          onChange={(e) => onChange({ defaultValue: e.target.value })}
-        />
-      </Field>
-      <Field>
-        <FieldLabel>Users can</FieldLabel>
+      </FormField>
+      <FormField id={`var-${index}-desc`} label="Description" className="sm:col-span-2">
+        {(control) => (
+          <Textarea
+            {...control}
+            rows={2}
+            value={v.description ?? ""}
+            onChange={(e) => onChange({ description: e.target.value })}
+          />
+        )}
+      </FormField>
+      <TextField
+        id={`var-${index}-default`}
+        label="Default value"
+        value={v.defaultValue ?? ""}
+        onChange={(defaultValue) => onChange({ defaultValue })}
+        error={errors[p + "defaultValue"]}
+      />
+      <FormField label="Users can">
         <div className="flex h-9 items-center gap-5 text-sm">
           <div className="flex items-center gap-2">
             <Checkbox
@@ -106,31 +104,33 @@ export function VariableEditor({
             <Label htmlFor={`var-${index}-edit`}>edit</Label>
           </div>
         </div>
-      </Field>
-      <Field className="sm:col-span-2" data-invalid={!!errors[p + "rules"]}>
-        <FieldLabel htmlFor={`var-${index}-rules`}>Rules</FieldLabel>
-        <Input
-          id={`var-${index}-rules`}
-          className="font-mono"
-          value={v.rules ?? ""}
-          onChange={(e) => onChange({ rules: e.target.value })}
-          placeholder="required|string|max:20"
-        />
-        {errors[p + "rules"] ? (
-          <FieldError>{errors[p + "rules"]}</FieldError>
-        ) : (
-          <FieldDescription>
-            Laravel validation rules separated by |, checked when users change the value.
-          </FieldDescription>
+      </FormField>
+      <FormField
+        id={`var-${index}-rules`}
+        label="Rules"
+        hint="Laravel validation rules separated by |, checked when users change the value."
+        error={errors[p + "rules"]}
+        className="sm:col-span-2"
+      >
+        {(control) => (
+          <>
+            <Input
+              {...control}
+              className="font-mono"
+              value={v.rules ?? ""}
+              onChange={(e) => onChange({ rules: e.target.value })}
+              placeholder="required|string|max:20"
+            />
+            <div className="flex flex-wrap gap-1">
+              {ruleSuggestions.map((r) => (
+                <SuggestionChip key={r} onClick={() => onChange({ rules: v.rules ? `${v.rules}|${r}` : r })}>
+                  + {r}
+                </SuggestionChip>
+              ))}
+            </div>
+          </>
         )}
-        <div className="flex flex-wrap gap-1">
-          {ruleSuggestions.map((r) => (
-            <SuggestionChip key={r} onClick={() => onChange({ rules: v.rules ? `${v.rules}|${r}` : r })}>
-              + {r}
-            </SuggestionChip>
-          ))}
-        </div>
-      </Field>
+      </FormField>
     </div>
   )
 }

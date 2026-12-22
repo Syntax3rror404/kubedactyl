@@ -1,20 +1,16 @@
-import { PasswordField } from "@/base/components/unveil-password"
+import { PasswordField } from "@/base/components/fields"
 import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from "@/base/lib/validation"
 
-/** A new password and its confirmation; error is the server's message for the password. */
+/** A new password and its confirmation (draft and set of the form); error is the server's message for the password. */
 export function NewPasswordFields({
-  password,
-  confirm,
-  onPasswordChange,
-  onConfirmChange,
+  draft: { password, confirm },
+  set,
   error,
   autoFocus,
   label = "Password",
 }: {
-  password: string
-  confirm: string
-  onPasswordChange: (value: string) => void
-  onConfirmChange: (value: string) => void
+  draft: { password: string; confirm: string }
+  set: (key: "password" | "confirm", value: string) => void
   error?: string
   autoFocus?: boolean
   label?: string
@@ -29,7 +25,7 @@ export function NewPasswordFields({
         autoComplete="new-password"
         autoFocus={autoFocus}
         value={password}
-        onChange={onPasswordChange}
+        onChange={(v) => set("password", v)}
         invalid={tooShort}
         error={error}
         hint={PASSWORD_RULE}
@@ -39,7 +35,7 @@ export function NewPasswordFields({
         label="Confirm password"
         autoComplete="new-password"
         value={confirm}
-        onChange={onConfirmChange}
+        onChange={(v) => set("confirm", v)}
         error={mismatch ? "The passwords do not match." : undefined}
       />
     </>

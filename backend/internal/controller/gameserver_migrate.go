@@ -8,7 +8,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -127,26 +126,26 @@ func (r *Reconciler) followMigrate(
 func (r *Reconciler) startSwitch(
 	ctx context.Context, gs *v1alpha1.GameServer, m *v1alpha1.StorageMigration,
 ) (reconcile.Result, error) {
-	data, err := r.boundClaim(ctx, gs, gameserver.PVCName(gs.Name))
+	data, err := kube.BoundVolume(ctx, r.Reader, gs.Namespace, gameserver.PVCName(gs.Name))
 	if err != nil {
 		return reconcile.Result{}, err
 	}
-	target, err := r.boundClaim(ctx, gs, gameserver.MigrateName(gs.Name))
+	target, err := kube.BoundVolume(ctx, r.Reader, gs.Namespace, gameserver.MigrateName(gs.Name))
 	if err != nil {
 		return reconcile.Result{}, err
 	}
-	for _, pv := range []string{data.Spec.VolumeName, target.Spec.VolumeName} {
+	for _, pv := range []string{data, target} {
 		if err := r.reclaim(ctx, pv, corev1.PersistentVolumeReclaimRetain); err != nil {
 			return reconcile.Result{}, err
 		}
 	}
 	if err := r.patchServer(ctx, gs, func() {
-		metav1.SetMetaDataAnnotation(&gs.ObjectMeta, gameserver.AnnotationMovedVolume, target.Spec.VolumeName)
+		metav1.SetMetaDataAnnotation(&gs.ObjectMeta, gameserver.AnnotationMovedVolume, target)
 	}); err != nil {
 		return reconcile.Result{}, err
 	}
 	m.Step, m.Done = v1alpha1.MigrationSwitching, m.Total
-	m.Volume, m.PreviousVolume = target.Spec.VolumeName, data.Spec.VolumeName
+	m.Volume, m.PreviousVolume = target, data
 	r.Hub.Daemon(gs.Name, "Files copied and checked, moving the server to the new volume...")
 	return reconcile.Result{RequeueAfter: time.Second}, nil
 }
@@ -269,7 +268,7 @@ func (r *Reconciler) removeMigration(ctx context.Context, gs *v1alpha1.GameServe
 // reports nothing.
 func (r *Reconciler) migrateLog(ctx context.Context, pod *corev1.Pod) (done, total int64, problem string) {
 	raw, err := r.Kube.Clientset.CoreV1().Pods(pod.Namespace).
-		GetLogs(pod.Name, &corev1.PodLogOptions{TailLines: ptr.To[int64](20)}).DoRaw(ctx)
+		GetLogs(pod.Name, &corev1.PodLogOptions{TailLines: new(int64(20))}).DoRaw(ctx)
 	if err != nil {
 		return 0, 0, ""
 	}
@@ -312,18 +311,4 @@ func (r *Reconciler) removeClaim(
 // reclaim sets what happens to a volume when its claim is gone (see kube.SetReclaimPolicy).
 func (r *Reconciler) reclaim(ctx context.Context, name string, policy corev1.PersistentVolumeReclaimPolicy) error {
 	return kube.SetReclaimPolicy(ctx, r.Reader, r.Client, name, policy)
-}
-
-// boundClaim reads a claim that must be bound to a volume.
-func (r *Reconciler) boundClaim(
-	ctx context.Context, gs *v1alpha1.GameServer, name string,
-) (*corev1.PersistentVolumeClaim, error) {
-	pvc := &corev1.PersistentVolumeClaim{}
-	if err := r.getChild(ctx, gs, name, pvc); err != nil {
-		return nil, err
-	}
-	if pvc.Spec.VolumeName == "" || pvc.Status.Phase != corev1.ClaimBound {
-		return nil, fmt.Errorf("claim %s is not bound", name)
-	}
-	return pvc, nil
 }

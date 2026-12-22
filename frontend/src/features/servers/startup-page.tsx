@@ -3,15 +3,15 @@ import { RotateCcwIcon, SaveIcon } from "lucide-react"
 import { useOutletContext } from "react-router"
 import { toast } from "sonner"
 
+import { FormField, SelectField } from "@/base/components/fields"
 import { useAuth } from "@/base/hooks/use-auth"
 import { useDraft } from "@/base/hooks/use-draft"
 import { failed } from "@/base/lib/queries"
 import { fieldErrors } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { StartupCommandField } from "@/features/servers/components/startup-command-field"
 import { StartupPreview } from "@/features/servers/components/startup-preview"
@@ -36,7 +36,7 @@ export function StartupPage() {
     }),
     [spec],
   )
-  const { draft, set, setDraft, dirty } = useDraft(initial)
+  const { draft, set, patch, dirty } = useDraft(initial)
   const { startup, startupName, image, env } = draft
 
   const knownImage = egg?.spec.dockerImages.some((i) => i.image === image)
@@ -73,12 +73,7 @@ export function StartupPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <StartupCommandField
-            egg={egg?.spec}
-            value={{ startup, startupName }}
-            onChange={(v) => setDraft((d) => ({ ...d, ...v }))}
-            isAdmin={isAdmin}
-          />
+          <StartupCommandField egg={egg?.spec} value={{ startup, startupName }} onChange={patch} isAdmin={isAdmin} />
           <StartupPreview
             startup={startupCommandOf(egg?.spec, draft)}
             env={env}
@@ -101,36 +96,30 @@ export function StartupPage() {
         </CardHeader>
         <CardContent>
           <FieldGroup className="grid gap-5 md:grid-cols-2">
-            <Field>
-              <FieldLabel>Image</FieldLabel>
-              <Select
-                items={images}
-                value={knownImage ? image : "custom"}
-                onValueChange={(v) => v && v !== "custom" && set("image", v)}
-                disabled={!isAdmin && !knownImage}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {images.map((i) => (
-                    <SelectItem key={i.value} value={i.value}>
-                      {i.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel>Image reference</FieldLabel>
-              <Input
-                value={image}
-                onChange={(e) => set("image", e.target.value)}
-                readOnly={!isAdmin}
-                className="font-mono text-sm"
-              />
-              <FieldDescription>Pulled by Kubernetes on the next start.</FieldDescription>
-            </Field>
+            <SelectField
+              id="image"
+              label="Image"
+              items={images}
+              value={knownImage ? image : "custom"}
+              onChange={(v) => v !== "custom" && set("image", v)}
+              disabled={!isAdmin && !knownImage}
+            />
+            <FormField
+              id="image-reference"
+              label="Image reference"
+              hint="Pulled by Kubernetes on the next start."
+              error={errors.image}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  value={image}
+                  onChange={(e) => set("image", e.target.value)}
+                  readOnly={!isAdmin}
+                  className="font-mono text-sm"
+                />
+              )}
+            </FormField>
           </FieldGroup>
         </CardContent>
       </Card>

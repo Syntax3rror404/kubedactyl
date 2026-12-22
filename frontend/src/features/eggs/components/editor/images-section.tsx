@@ -1,12 +1,12 @@
 import { useState } from "react"
 
+import { FormField } from "@/base/components/fields"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { SuggestionChip } from "@/features/eggs/components/editor/list-input"
+import { SuggestionChip } from "@/features/eggs/components/editor/suggestion-chip"
 import { NamedList } from "@/features/eggs/components/editor/named-list"
-import type { FieldErrors, SpecChange } from "@/features/eggs/lib/egg-draft"
-import type { EggSpec } from "@/lib/types"
+import type { SectionProps } from "@/features/eggs/lib/egg-draft"
 
 const stopPresets = [
   { value: "^C", label: "^C (SIGINT)" },
@@ -18,15 +18,7 @@ const stopPresets = [
 const builtin = ["SERVER_MEMORY", "SERVER_PORT", "SERVER_IP"]
 
 /** Docker images and startup commands (first = default) and the stop command. */
-export function ImagesSection({
-  spec,
-  onChange,
-  errors,
-}: {
-  spec: EggSpec
-  onChange: SpecChange
-  errors: FieldErrors
-}) {
+export function ImagesSection({ spec, onChange, errors }: SectionProps) {
   const commands = spec.startupCommands ?? []
   // The placeholder chips add to the command that had the focus last.
   const [active, setActive] = useState(0)
@@ -77,34 +69,37 @@ export function ImagesSection({
         </div>
       </NamedList>
 
-      <Field>
-        <FieldLabel htmlFor="egg-stop">Stop command</FieldLabel>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            id="egg-stop"
-            className="font-mono sm:max-w-xs"
-            value={spec.stop ?? ""}
-            onChange={(e) => onChange({ stop: e.target.value })}
-            placeholder="stop"
-          />
-          <div className="flex flex-wrap gap-1">
-            {stopPresets.map((p) => (
-              <Button
-                key={p.value}
-                type="button"
-                size="sm"
-                variant={spec.stop === p.value ? "secondary" : "ghost"}
-                onClick={() => onChange({ stop: p.value })}
-              >
-                {p.label}
-              </Button>
-            ))}
+      <FormField
+        id="egg-stop"
+        label="Stop command"
+        hint="A console command (e.g. “stop”), or a signal starting with ^. Empty stops the container gracefully."
+        error={errors.stop}
+      >
+        {(control) => (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              {...control}
+              className="font-mono sm:max-w-xs"
+              value={spec.stop ?? ""}
+              onChange={(e) => onChange({ stop: e.target.value })}
+              placeholder="stop"
+            />
+            <div className="flex flex-wrap gap-1">
+              {stopPresets.map((p) => (
+                <Button
+                  key={p.value}
+                  type="button"
+                  size="sm"
+                  variant={spec.stop === p.value ? "secondary" : "ghost"}
+                  onClick={() => onChange({ stop: p.value })}
+                >
+                  {p.label}
+                </Button>
+              ))}
+            </div>
           </div>
-        </div>
-        <FieldDescription>
-          A console command (e.g. “stop”), or a signal starting with ^. Empty stops the container gracefully.
-        </FieldDescription>
-      </Field>
+        )}
+      </FormField>
     </FieldGroup>
   )
 }

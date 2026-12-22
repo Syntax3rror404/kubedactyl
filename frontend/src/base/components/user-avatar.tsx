@@ -1,4 +1,4 @@
-import { BRAND_FROM, BRAND_TO } from "@/app/config"
+import { brandGradient } from "@/base/lib/brand"
 import { initials } from "@/base/lib/format"
 import type { UserView } from "@/base/lib/types"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -20,11 +20,7 @@ export function UserAvatar({
           user.role === "admin" && "bg-linear-to-br from-fuchsia-500 to-indigo-600",
         )}
         // Users in the brand colors of the app, administrators in their own.
-        style={
-          user.role === "admin"
-            ? undefined
-            : { backgroundImage: `linear-gradient(to bottom right, ${BRAND_FROM}, ${BRAND_TO})` }
-        }
+        style={user.role === "admin" ? undefined : brandGradient("bottom right")}
       >
         {initials(user)}
       </AvatarFallback>

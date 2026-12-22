@@ -4,6 +4,7 @@
 package users
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"regexp"
@@ -113,9 +114,7 @@ func (s *Store) Create(ctx context.Context, in CreateInput) (*v1alpha1.User, err
 // newAccount validates a user to create and returns it, not stored yet.
 func (s *Store) newAccount(in CreateInput) (*v1alpha1.User, error) {
 	name := strings.ToLower(strings.TrimSpace(in.Username))
-	if in.Role == "" {
-		in.Role = v1alpha1.DefaultRole
-	}
+	in.Role = cmp.Or(in.Role, v1alpha1.DefaultRole)
 	errs := validation.Errors{}
 	if err := ValidateUsername(name); err != nil {
 		errs["username"] = err.Error()

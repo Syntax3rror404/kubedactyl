@@ -1,16 +1,9 @@
-import {
-  ArchiveIcon,
-  FilePlusIcon,
-  FolderPlusIcon,
-  LinkIcon,
-  RefreshCwIcon,
-  Trash2Icon,
-  UploadIcon,
-} from "lucide-react"
+import type { ReactNode } from "react"
+import { ArchiveIcon, FilePlusIcon, FolderPlusIcon, RefreshCwIcon, Trash2Icon, UploadIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
-/** Buttons of the file manager: actions for the selection, reload, new folder/file, download from URL, upload. */
+/** Buttons of the file manager: actions for the selection, reload, new folder/file, those of the app, upload. */
 export function FileToolbar({
   ready,
   selected,
@@ -19,6 +12,7 @@ export function FileToolbar({
   onCompress,
   onDelete,
   onCreate,
+  children,
 }: {
   ready: boolean
   selected: number
@@ -26,7 +20,9 @@ export function FileToolbar({
   onRefresh: () => void
   onCompress: () => void
   onDelete: () => void
-  onCreate: (kind: "folder" | "newfile" | "pull" | "upload") => void
+  onCreate: (kind: "folder" | "newfile" | "upload") => void
+  /** More buttons, before Upload. */
+  children?: ReactNode
 }) {
   return (
     <div className={`flex flex-wrap gap-2 ${ready ? "" : "pointer-events-none opacity-50"}`}>
@@ -42,7 +38,7 @@ export function FileToolbar({
           </Button>
         </>
       )}
-      <Button size="sm" variant="outline" onClick={onRefresh}>
+      <Button size="sm" variant="outline" onClick={onRefresh} aria-label="Reload">
         <RefreshCwIcon className={refreshing ? "animate-spin" : ""} />
       </Button>
       <Button size="sm" variant="outline" onClick={() => onCreate("folder")}>
@@ -53,10 +49,7 @@ export function FileToolbar({
         <FilePlusIcon />
         File
       </Button>
-      <Button size="sm" variant="outline" onClick={() => onCreate("pull")}>
-        <LinkIcon />
-        From URL
-      </Button>
+      {children}
       <Button size="sm" onClick={() => onCreate("upload")}>
         <UploadIcon />
         Upload

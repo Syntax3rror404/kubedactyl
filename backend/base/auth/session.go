@@ -61,17 +61,17 @@ func (s *Signer) seal(prefix string, v any) (string, error) {
 	return payload + "." + s.mac(prefix+payload), nil
 }
 
-// open checks the signature of a sealed token and returns its JSON and signature.
-func (s *Signer) open(prefix, token string) (raw []byte, sig string, err error) {
+// open checks the signature of a sealed token and returns its JSON.
+func (s *Signer) open(prefix, token string) ([]byte, error) {
 	payload, sig, ok := strings.Cut(token, ".")
 	if !ok || !hmac.Equal([]byte(sig), []byte(s.mac(prefix+payload))) {
-		return nil, "", ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
-	raw, err = base64.RawURLEncoding.DecodeString(payload)
+	raw, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return nil, "", ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
-	return raw, sig, nil
+	return raw, nil
 }
 
 // Sign returns a token "<payload>.<signature>".
@@ -92,7 +92,7 @@ func SessionID(token string) string {
 
 // Verify checks signature and expiry and returns the session; whether it was logged out is the user's status.
 func (s *Signer) Verify(token string, now time.Time) (Session, error) {
-	raw, _, err := s.open("", token)
+	raw, err := s.open("", token)
 	if err != nil {
 		return Session{}, ErrInvalidToken
 	}
@@ -129,7 +129,7 @@ func (s *Signer) SignValue(purpose string, v any, expires time.Time) (string, er
 // VerifyValue checks the signature and expiry of a value signed by SignValue and decodes it into v (left
 // unchanged when the check fails).
 func (s *Signer) VerifyValue(purpose, token string, v any, now time.Time) error {
-	raw, _, err := s.open(purpose+"|", token)
+	raw, err := s.open(purpose+"|", token)
 	if err != nil {
 		return err
 	}

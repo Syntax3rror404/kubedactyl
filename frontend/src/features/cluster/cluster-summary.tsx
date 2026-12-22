@@ -1,6 +1,7 @@
 import { BoxIcon, CpuIcon, MemoryStickIcon, ServerIcon } from "lucide-react"
 
-import { MetricTile } from "@/base/components/metric-tile"
+import { MetricTile, MetricTiles } from "@/base/components/metric-tile"
+import { GroupLabel } from "@/base/components/section-heading"
 import { UsageBar } from "@/base/components/usage-bar"
 import { formatBytes, formatCores, formatPercent } from "@/base/lib/format"
 import { Badge } from "@/components/ui/badge"
@@ -11,7 +12,7 @@ import type { ClusterTotals } from "@/lib/types"
 export function ClusterSummary({ totals: t }: { totals: ClusterTotals }) {
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <MetricTiles>
         <MetricTile
           icon={<ServerIcon />}
           label="Nodes"
@@ -27,7 +28,7 @@ export function ClusterSummary({ totals: t }: { totals: ClusterTotals }) {
         />
         <MetricTile icon={<MemoryStickIcon />} label="Memory" value={formatBytes(t.memoryCapacityBytes, 0)} />
         <MetricTile icon={<BoxIcon />} label="Pods" value={`${t.podsRunning} / ${t.podsCapacity}`} hint="running" />
-      </div>
+      </MetricTiles>
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div className="space-y-1">
@@ -57,7 +58,7 @@ export function ClusterSummary({ totals: t }: { totals: ClusterTotals }) {
           />
           {t.cpuModels.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 md:col-span-2">
-              <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Processors</span>
+              <GroupLabel>Processors</GroupLabel>
               {t.cpuModels.map((m) => (
                 <Badge key={m.model} variant="secondary" className="gap-1.5 py-1">
                   <span className="text-success tabular-nums">{m.count}×</span>

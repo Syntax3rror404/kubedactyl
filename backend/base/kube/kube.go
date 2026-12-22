@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"time"
 
+	"app/base/guard"
+
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -151,8 +153,7 @@ func (k *Client) Exec(
 	}
 	stderr := LimitedBuffer{Max: maxStderr}
 	err = exec.StreamWithContext(ctx, remotecommand.StreamOptions{Stdin: stdin, Stdout: stdout, Stderr: &stderr})
-	var codeErr utilexec.CodeExitError
-	if errors.As(err, &codeErr) {
+	if codeErr, ok := errors.AsType[utilexec.CodeExitError](err); ok {
 		return &ExitError{Code: codeErr.Code, Stderr: stderr.String()}
 	}
 	return err
@@ -241,14 +242,14 @@ func (r *onceReader) Read(p []byte) (int, error) {
 	return 0, io.EOF
 }
 
-// Every runs do at once and then every interval until the manager stops (a manager runnable); a failed run is
-// logged as what ("removing idle pods") and tried again at the next interval.
+// Every runs do at once and then every interval until the manager stops (a manager runnable); a failed run, also one
+// that panics, is logged as what ("removing idle pods") and tried again at the next interval.
 func Every(interval time.Duration, log *slog.Logger, what string, do func(context.Context) error) manager.RunnableFunc {
 	return func(ctx context.Context) error {
 		t := time.NewTicker(interval)
 		defer t.Stop()
 		for {
-			if err := do(ctx); err != nil {
+			if err := guard.Func(func() error { return do(ctx) })(); err != nil {
 				log.Warn(what, "err", err)
 			}
 			select {

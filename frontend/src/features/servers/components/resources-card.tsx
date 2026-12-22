@@ -1,6 +1,5 @@
 import { DetailList } from "@/base/components/detail-list"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { FieldError } from "@/components/ui/field"
 import { ResourceSliders } from "@/features/servers/components/resource-sliders"
 import type { SettingsCardProps } from "@/features/servers/lib/settings-draft"
 import { formatCpuLimit, formatMiB, serverAddresses } from "@/lib/format"
@@ -18,20 +17,7 @@ export function ResourcesCard({ server, draft, onChange, errors }: SettingsCardP
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ResourceSliders
-          memory={draft.memory}
-          onMemoryChange={(memory) => onChange({ memory })}
-          cpu={draft.cpu}
-          onCpuChange={(cpu) => onChange({ cpu })}
-          disk={draft.disk}
-          onDiskChange={(disk) => onChange({ disk })}
-          minDisk={server.spec.resources.diskMiB}
-        />
-        {["memoryMiB", "cpuMillis", "diskMiB"].map((k) => (
-          <FieldError key={k} className="mt-3">
-            {errors[k]}
-          </FieldError>
-        ))}
+        <ResourceSliders draft={draft} onChange={onChange} errors={errors} minDisk={server.spec.resources.diskMiB} />
       </CardContent>
     </Card>
   )

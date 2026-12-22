@@ -58,10 +58,23 @@ type Ops struct {
 	Namespace string
 	// Files reports running restores (a server must not start while its files are replaced).
 	Files *files.Service
+	// Trigger asks the controller to reconcile a changed server at once.
+	Trigger func(namespace, server string)
 }
 
-// Power applies start, stop, restart or kill. The controller picks the change up; call
-// its trigger afterwards for an immediate reconcile.
+// save applies change to the server, stores it and asks the controller for an immediate reconcile.
+func (o *Ops) save(ctx context.Context, gs *v1alpha1.GameServer, change func()) error {
+	patch := client.MergeFrom(gs.DeepCopy())
+	change()
+	if err := o.Client.Patch(ctx, gs, patch); err != nil {
+		return err
+	}
+	o.Trigger(gs.Namespace, gs.Name)
+	return nil
+}
+
+// Power applies start, stop, restart or kill. A kill deletes the pod before the controller is triggered, so it
+// does not start a graceful stop.
 func (o *Ops) Power(ctx context.Context, gs *v1alpha1.GameServer, signal string) error {
 	if signal == "start" || signal == "restart" {
 		if gs.Spec.Suspended {
@@ -105,6 +118,7 @@ func (o *Ops) Power(ctx context.Context, gs *v1alpha1.GameServer, signal string)
 			return err
 		}
 	}
+	o.Trigger(gs.Namespace, gs.Name)
 	return nil
 }
 
@@ -123,10 +137,10 @@ func (o *Ops) Command(ctx context.Context, gs *v1alpha1.GameServer, command stri
 	e := &v1alpha1.Egg{}
 	if err := o.Client.Get(ctx, client.ObjectKey{Namespace: o.Namespace, Name: gs.Spec.EggRef}, e); err == nil &&
 		e.Spec.Stop != "" && !strings.HasPrefix(e.Spec.Stop, "^") && command == e.Spec.Stop {
-		patch := client.MergeFrom(gs.DeepCopy())
-		gs.Spec.State = v1alpha1.PowerStopped
-		metav1.SetMetaDataAnnotation(&gs.ObjectMeta, gameserver.AnnotationStopSent, gs.Status.PodUID)
-		if err := o.Client.Patch(ctx, gs, patch); err != nil {
+		if err := o.save(ctx, gs, func() {
+			gs.Spec.State = v1alpha1.PowerStopped
+			metav1.SetMetaDataAnnotation(&gs.ObjectMeta, gameserver.AnnotationStopSent, gs.Status.PodUID)
+		}); err != nil {
 			return err
 		}
 	}
@@ -137,22 +151,22 @@ func (o *Ops) Command(ctx context.Context, gs *v1alpha1.GameServer, command stri
 
 // Reinstall stops the server and runs the egg's install script again (new install revision).
 func (o *Ops) Reinstall(ctx context.Context, gs *v1alpha1.GameServer) error {
-	patch := client.MergeFrom(gs.DeepCopy())
-	gs.Spec.InstallRevision = max(gs.Spec.InstallRevision, gs.Status.InstalledRevision) + 1
-	gs.Spec.State = v1alpha1.PowerStopped
-	return o.Client.Patch(ctx, gs, patch)
+	return o.save(ctx, gs, func() {
+		gs.Spec.InstallRevision = max(gs.Spec.InstallRevision, gs.Status.InstalledRevision) + 1
+		gs.Spec.State = v1alpha1.PowerStopped
+	})
 }
 
 // Suspend stops and locks a server for its owner (suspended=true) or unlocks it.
 func (o *Ops) Suspend(ctx context.Context, gs *v1alpha1.GameServer, suspended bool) error {
-	patch := client.MergeFrom(gs.DeepCopy())
-	gs.Spec.Suspended = suspended
 	msg := "Server unsuspended."
-	if suspended {
-		gs.Spec.State = v1alpha1.PowerStopped
-		msg = "Server suspended by an administrator."
-	}
-	if err := o.Client.Patch(ctx, gs, patch); err != nil {
+	if err := o.save(ctx, gs, func() {
+		gs.Spec.Suspended = suspended
+		if suspended {
+			gs.Spec.State = v1alpha1.PowerStopped
+			msg = "Server suspended by an administrator."
+		}
+	}); err != nil {
 		return err
 	}
 	o.Hub.Daemon(gs.Name, msg)

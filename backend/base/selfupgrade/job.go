@@ -16,7 +16,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
@@ -173,7 +172,7 @@ func (u *Upgrader) jobLog(ctx context.Context, job string) string {
 	}
 	pod := &pods.Items[0]
 	req := u.Kube.Clientset.CoreV1().Pods(u.Config.Namespace).GetLogs(
-		pod.Name, &corev1.PodLogOptions{TailLines: ptr.To[int64](20)},
+		pod.Name, &corev1.PodLogOptions{TailLines: new(int64(20))},
 	)
 	if data, err := req.DoRaw(ctx); err == nil && len(bytes.TrimSpace(data)) > 0 {
 		return strings.TrimSpace(string(bytes.ToValidUTF8(data, nil)))
@@ -226,7 +225,7 @@ func JobFor(c Config, version string) *batchv1.Job {
 	tmp := corev1.Volume{
 		Name: "tmp",
 		VolumeSource: corev1.VolumeSource{
-			EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: ptr.To(resource.MustParse("64Mi"))},
+			EmptyDir: &corev1.EmptyDirVolumeSource{SizeLimit: new(resource.MustParse("64Mi"))},
 		},
 	}
 	return &batchv1.Job{
@@ -236,18 +235,15 @@ func JobFor(c Config, version string) *batchv1.Job {
 			Annotations: map[string]string{annotationFrom: c.Current},
 		},
 		Spec: batchv1.JobSpec{
-			BackoffLimit:          ptr.To[int32](0),
-			ActiveDeadlineSeconds: ptr.To[int64](600),
+			BackoffLimit:          new(int32(0)),
+			ActiveDeadlineSeconds: new(int64(600)),
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: labels},
 				Spec: corev1.PodSpec{
 					ServiceAccountName: c.ServiceAccount,
 					RestartPolicy:      corev1.RestartPolicyNever,
-					SecurityContext: &corev1.PodSecurityContext{
-						RunAsNonRoot: ptr.To(true), RunAsUser: ptr.To[int64](65532), RunAsGroup: ptr.To[int64](65532),
-						SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
-					},
-					Volumes: []corev1.Volume{tmp},
+					SecurityContext:    kube.NonRoot(),
+					Volumes:            []corev1.Volume{tmp},
 					Containers: []corev1.Container{{
 						Name:  "upgrade",
 						Image: c.Image,
@@ -263,10 +259,7 @@ func JobFor(c Config, version string) *batchv1.Job {
 							},
 							Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("256Mi")},
 						},
-						SecurityContext: &corev1.SecurityContext{
-							AllowPrivilegeEscalation: ptr.To(false), ReadOnlyRootFilesystem: ptr.To(true),
-							Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-						},
+						SecurityContext: kube.NoPrivileges(),
 					}},
 				},
 			},

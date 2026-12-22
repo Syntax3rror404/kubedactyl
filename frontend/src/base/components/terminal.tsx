@@ -1,11 +1,10 @@
 import "@xterm/xterm/css/xterm.css"
 import { useEffect, useRef } from "react"
 import { FitAddon } from "@xterm/addon-fit"
-import { Terminal as XTerm, type ITheme } from "@xterm/xterm"
+import { Terminal as XTerm, type ITerminalOptions, type ITheme } from "@xterm/xterm"
 import { toast } from "sonner"
 
 import { useResolvedTheme } from "@/base/hooks/use-resolved-theme"
-import type { ConsoleEvent } from "@/features/servers/hooks/use-console"
 
 const dark: ITheme = {
   background: "#00000000",
@@ -53,17 +52,36 @@ const light: ITheme = {
   brightWhite: "#18181b",
 }
 
-// xterm paints its viewport black by default; the console card shows through instead.
+const themes = { dark, light }
+
+// xterm paints its viewport black by default; the card around it shows through instead.
 const transparent = `.xterm .xterm-viewport, .xterm .xterm-screen { background-color: transparent !important; }`
 
-const DAEMON = "\x1b[1;36m[Kubedactyl]\x1b[0m "
-const INSTALL = "\x1b[2m"
+/** Copies the selection on Ctrl/Cmd+C, which xterm would swallow as a terminal key. */
+function copyOnKey(t: XTerm) {
+  t.attachCustomKeyEventHandler((e) => {
+    if (e.type !== "keydown" || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "c") return true
+    if (!t.hasSelection()) return true
+    if (navigator.clipboard) {
+      e.preventDefault()
+      navigator.clipboard.writeText(t.getSelection()).catch(() => toast.error("Could not copy the selection"))
+    }
+    // Without the Clipboard API (insecure context) fall through to the native copy event.
+    return false
+  })
+}
 
-/** Read-only xterm that renders the console events of a server, in the mono font of the page (--font-mono). */
+/**
+ * An xterm in the colors and the mono font of the page that fills its parent. connect gets the open terminal, writes
+ * to it (or reads its keys and size) and returns how to stop; new options or another connect start a new terminal, so
+ * keep both stable (a constant, useCallback).
+ */
 export function Terminal({
-  subscribe,
+  options,
+  connect,
 }: {
-  subscribe: (fn: (ev: ConsoleEvent) => void, onReset: () => void) => () => void
+  options: ITerminalOptions & { fontSize: number }
+  connect: (terminal: XTerm) => () => void
 }) {
   const el = useRef<HTMLDivElement>(null)
   const term = useRef<XTerm | null>(null)
@@ -73,32 +91,15 @@ export function Terminal({
     // xterm measures the font itself, so it needs the font names, not the CSS variable.
     const fontFamily = getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() || "monospace"
     const t = new XTerm({
-      convertEol: true,
-      disableStdin: true,
-      cursorBlink: false,
-      cursorStyle: "underline",
-      cursorInactiveStyle: "none",
+      ...options,
       allowTransparency: true,
       fontFamily,
-      fontSize: 13,
-      lineHeight: 1.35,
-      scrollback: 10000,
-      theme: document.documentElement.classList.contains("dark") ? dark : light,
+      theme: themes[document.documentElement.classList.contains("dark") ? "dark" : "light"],
     })
     const fit = new FitAddon()
     t.loadAddon(fit)
     t.open(el.current!)
-    // xterm swallows Ctrl/Cmd+C as a terminal key; copy the selection instead.
-    t.attachCustomKeyEventHandler((e) => {
-      if (e.type !== "keydown" || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "c") return true
-      if (!t.hasSelection()) return true
-      if (navigator.clipboard) {
-        e.preventDefault()
-        navigator.clipboard.writeText(t.getSelection()).catch(() => toast.error("Could not copy the selection"))
-      }
-      // Without the Clipboard API (insecure context) fall through to the native copy event.
-      return false
-    })
+    copyOnKey(t)
     term.current = t
     let disposed = false
     const refit = () => {
@@ -111,34 +112,18 @@ export function Terminal({
     const resize = new ResizeObserver(refit)
     resize.observe(el.current!)
     // Rows counted before the mono font has loaded use the fallback font's line height: fit again once it is there.
-    document.fonts.load(`13px ${fontFamily}`).then(refit, refit)
-    const unsubscribe = subscribe(
-      (ev) => {
-        const text = ev.args?.[0] ?? ""
-        switch (ev.event) {
-          case "console output":
-            t.writeln(text)
-            break
-          case "install output":
-            t.writeln(INSTALL + text + "\x1b[0m")
-            break
-          case "daemon message":
-            t.writeln(DAEMON + text)
-            break
-        }
-      },
-      () => t.reset(),
-    )
+    document.fonts.load(`${options.fontSize}px ${fontFamily}`).then(refit, refit)
+    const disconnect = connect(t)
     return () => {
       disposed = true
-      unsubscribe()
+      disconnect()
       resize.disconnect()
       t.dispose()
     }
-  }, [subscribe])
+  }, [options, connect])
 
   useEffect(() => {
-    if (term.current) term.current.options.theme = theme === "dark" ? dark : light
+    if (term.current) term.current.options.theme = themes[theme]
   }, [theme])
 
   return (

@@ -91,8 +91,8 @@ func notCrossSite(r *http.Request) error {
 
 // Credentials returns the bearer token or the session cookie of a request.
 func Credentials(r *http.Request) string {
-	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
-		return strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
+	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		return strings.TrimSpace(token)
 	}
 	if c, err := r.Cookie(sessionCookieName(r)); err == nil {
 		return c.Value
@@ -146,11 +146,16 @@ func retryAfter(w http.ResponseWriter, wait time.Duration) {
 // failed. A refusal sets Retry-After and returns the error to answer with.
 func (a *API) takeClientAttempt(w http.ResponseWriter, r *http.Request, kind string, now time.Time) (string, error) {
 	key := kind + "|" + a.Proxies.ClientIP(r)
+	return key, a.countAttempt(w, key, now)
+}
+
+// countAttempt counts an attempt under key; a refusal sets Retry-After and returns the error to answer with.
+func (a *API) countAttempt(w http.ResponseWriter, key string, now time.Time) error {
 	if ok, wait := a.Limiter.Take(key, now); !ok {
 		retryAfter(w, wait)
-		return key, TooManyRequests(errTooManyAttempts)
+		return TooManyRequests(errTooManyAttempts)
 	}
-	return key, nil
+	return nil
 }
 
 // Admit counts one request of the user (also every message of an open websocket) and refuses it over the

@@ -11,7 +11,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/utils/ptr"
 
 	"app/internal/gameserver"
 )
@@ -67,10 +66,10 @@ type logFollower struct {
 func (f *logFollower) open(ctx context.Context) (io.ReadCloser, error) {
 	opts := &corev1.PodLogOptions{Container: gameserver.ContainerName, Follow: true, Timestamps: true}
 	if f.dedup.last.IsZero() {
-		opts.TailLines = ptr.To(int64(historySize))
+		opts.TailLines = new(int64(historySize))
 	} else {
 		// sinceTime has second precision; duplicates are filtered by the deduper.
-		opts.SinceTime = ptr.To(metav1.NewTime(f.dedup.last))
+		opts.SinceTime = new(metav1.NewTime(f.dedup.last))
 	}
 	return f.hub.kube.Clientset.CoreV1().Pods(f.namespace).GetLogs(f.pod, opts).Stream(ctx)
 }

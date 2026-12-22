@@ -9,7 +9,7 @@ const canonical = (value: unknown) =>
   )
 
 /**
- * State of a form as one object: `draft` holds the values, `set("name", value)` changes one,
+ * State of a form as one object: `draft` holds the values, `set("name", value)` changes one, `patch({ … })` several,
  * `dirty` tells whether anything differs from `initial`, `reset()` goes back to it. Pass a memoized `initial`
  * (e.g. `useMemo(() => toDraft(saved), [saved])`), so it is not serialized again on every keystroke.
  */
@@ -17,6 +17,7 @@ export function useDraft<T extends object>(initial: T) {
   const [draft, setDraft] = useState(initial)
   const saved = useMemo(() => canonical(initial), [initial])
   const set = <K extends keyof T>(key: K, value: T[K]) => setDraft((d) => ({ ...d, [key]: value }))
+  const patch = (changes: Partial<T>) => setDraft((d) => ({ ...d, ...changes }))
   const dirty = canonical(draft) !== saved
-  return { draft, set, setDraft, dirty, reset: () => setDraft(initial) }
+  return { draft, set, patch, setDraft, dirty, reset: () => setDraft(initial) }
 }

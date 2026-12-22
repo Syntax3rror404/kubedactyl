@@ -11,6 +11,7 @@ import (
 
 	"app/api/v1alpha1"
 	"app/base/api"
+	"app/base/guard"
 	"app/internal/console"
 	"app/internal/serverctl"
 )
@@ -26,11 +27,7 @@ import (
 //	@Success		101
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/ws [get]
-func (a *API) openConsole(w http.ResponseWriter, r *http.Request) {
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
+func (a *API) openConsole(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	// Only same-origin connections; in development the Vite dev server proxies from another port.
 	opts := &websocket.AcceptOptions{}
 	if a.DevMode {
@@ -53,10 +50,10 @@ func (a *API) openConsole(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendStart(ctx, string(gs.Status.Phase), history); err != nil {
 		return
 	}
-	go func() {
+	guard.Go(a.Log, func() {
 		defer cancel()
 		s.readCommands(ctx)
-	}()
+	})
 	s.stream(ctx, events)
 }
 
@@ -167,7 +164,6 @@ func (s *consoleSession) handle(ctx context.Context, gs *v1alpha1.GameServer, ms
 		} else {
 			s.api.AuditAs(s.caller, "power action sent", "server", gs.Name, "signal", msg.Args[0])
 		}
-		s.api.Trigger(gs.Namespace, gs.Name)
 	}
 }
 

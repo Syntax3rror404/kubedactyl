@@ -138,7 +138,6 @@ func newPanel(
 		Opts:           cfg.opts,
 		Cluster:        clusterSummary(kc, restCfg, cfg),
 		ClusterService: clusterService,
-		Trigger:        rec.Trigger,
 		Ops:            svc.ops,
 		Schedules:      svc.schedules,
 	}
@@ -179,6 +178,7 @@ func setupServices(
 	}
 	ops := &serverctl.Ops{
 		Client: mgr.GetClient(), Reader: mgr.GetAPIReader(), Kube: kc, Hub: hub, Namespace: ns, Files: filesService,
+		Trigger: rec.Trigger,
 	}
 	schedules := &schedule.Runner{
 		Client:   mgr.GetClient(),
@@ -186,7 +186,6 @@ func setupServices(
 		Ops:      ops,
 		Files:    filesService,
 		Hub:      hub,
-		Trigger:  rec.Trigger,
 		Location: schedule.Location(cfg.opts.Timezone),
 		Log:      log.With("component", "schedules"),
 	}

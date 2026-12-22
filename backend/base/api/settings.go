@@ -2,9 +2,9 @@ package api
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"app/api/v1alpha1"
@@ -47,23 +47,37 @@ func (a *API) getRequestRates(w http.ResponseWriter, r *http.Request) {
 	JSON(w, http.StatusOK, out)
 }
 
-// SettingsView is the panel settings; the client secret of the identity provider is never sent. Users get only
-// the fields the web UI shows them, the others are empty.
+// SettingsView is the panel settings; the client secret of the identity provider and the app's secrets are never
+// sent. Users get only the fields the web UI shows them, the others are empty.
 type SettingsView struct {
 	v1alpha1.PanelSettingsSpec
 	// OIDCClientSecretSet tells administrators whether a client secret is stored (always false for users).
 	OIDCClientSecretSet bool `json:"oidcClientSecretSet"`
+	// SecretsSet names the app's secrets that are stored (administrators only).
+	SecretsSet []string `json:"secretsSet,omitempty" example:"smtpPassword"`
 }
 
-// UpdateSettingsRequest is the panel settings with the client secret of the identity provider.
+// UpdateSettingsRequest is the panel settings with the client secret of the identity provider and the app's
+// secrets.
 type UpdateSettingsRequest struct {
 	v1alpha1.PanelSettingsSpec
 	// OIDCClientSecret replaces the stored client secret (empty removes it); omitted keeps it.
 	OIDCClientSecret *string `json:"oidcClientSecret,omitempty" extensions:"x-nullable"`
+	// Secrets replaces the app's secrets named here (empty removes one); those left out keep theirs.
+	Secrets map[string]string `json:"secrets,omitempty"`
 }
 
-// sendSettings answers with the settings and, for administrators (only they edit them), whether a client
-// secret is stored; users get settings.Store.ForUsers.
+// currentSettings returns the settings kept in memory (settings.Store.Current).
+func (a *API) currentSettings(w http.ResponseWriter, r *http.Request) (v1alpha1.PanelSettingsSpec, bool) {
+	spec, err := a.Settings.Current(r.Context())
+	if err != nil {
+		a.Fail(w, r, err)
+	}
+	return spec, err == nil
+}
+
+// sendSettings answers with the settings and, for administrators (only they edit them), which secrets are
+// stored; users get settings.Store.ForUsers.
 func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, spec v1alpha1.PanelSettingsSpec) {
 	if !PrincipalOf(r).Admin() {
 		JSON(w, http.StatusOK, SettingsView{PanelSettingsSpec: a.Settings.ForUsers(spec)})
@@ -74,7 +88,12 @@ func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, spec v1alpha1
 		a.Fail(w, r, err)
 		return
 	}
-	JSON(w, http.StatusOK, SettingsView{PanelSettingsSpec: spec, OIDCClientSecretSet: secret != ""})
+	set, err := a.Settings.SecretsSet(r.Context())
+	if err != nil {
+		a.Fail(w, r, err)
+		return
+	}
+	JSON(w, http.StatusOK, SettingsView{PanelSettingsSpec: spec, OIDCClientSecretSet: secret != "", SecretsSet: set})
 }
 
 // getSettings godoc
@@ -88,9 +107,8 @@ func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, spec v1alpha1
 //	@Security		BearerAuth
 //	@Router			/settings [get]
 func (a *API) getSettings(w http.ResponseWriter, r *http.Request) {
-	spec, err := a.Settings.Current(r.Context())
-	if err != nil {
-		a.Fail(w, r, err)
+	spec, ok := a.currentSettings(w, r)
+	if !ok {
 		return
 	}
 	a.sendSettings(w, r, spec)
@@ -114,15 +132,23 @@ func (a *API) updateSettings(w http.ResponseWriter, r *http.Request) {
 	if !a.Decode(w, r, &req) {
 		return
 	}
+	if err := a.Settings.CheckSecrets(req.Secrets); err != nil {
+		a.Fail(w, r, err)
+		return
+	}
 	spec, err := a.Settings.Update(r.Context(), req.PanelSettingsSpec)
 	if err == nil && req.OIDCClientSecret != nil {
 		err = a.Settings.UpdateOIDCClientSecret(r.Context(), strings.TrimSpace(*req.OIDCClientSecret))
+	}
+	if err == nil {
+		err = a.Settings.UpdateSecrets(r.Context(), req.Secrets)
 	}
 	if err != nil {
 		a.Fail(w, r, err)
 		return
 	}
-	a.Audit(r, "panel settings updated", "oidcClientSecret", req.OIDCClientSecret != nil)
+	a.Audit(r, "panel settings updated", "oidcClientSecret", req.OIDCClientSecret != nil,
+		"secrets", slices.Sorted(maps.Keys(req.Secrets)))
 	a.sendSettings(w, r, spec)
 }
 
@@ -142,9 +168,8 @@ type LegalTexts struct {
 //	@Success		200	{object}	LegalTexts
 //	@Router			/legal [get]
 func (a *API) getLegalTexts(w http.ResponseWriter, r *http.Request) {
-	spec, err := a.Settings.Current(r.Context())
-	if err != nil {
-		a.Fail(w, r, err)
+	spec, ok := a.currentSettings(w, r)
+	if !ok {
 		return
 	}
 	a.revalidatedJSON(w, r, LegalTexts{LegalNotice: spec.LegalNotice, PrivacyPolicy: spec.PrivacyPolicy})
@@ -169,9 +194,8 @@ type Branding struct {
 //	@Success		200	{object}	Branding
 //	@Router			/branding [get]
 func (a *API) getBranding(w http.ResponseWriter, r *http.Request) {
-	spec, err := a.Settings.Current(r.Context())
-	if err != nil {
-		a.Fail(w, r, err)
+	spec, ok := a.currentSettings(w, r)
+	if !ok {
 		return
 	}
 	a.revalidatedJSON(w, r, Branding{
@@ -190,13 +214,8 @@ func (a *API) revalidatedJSON(w http.ResponseWriter, r *http.Request, v any) {
 		a.Fail(w, r, err)
 		return
 	}
-	sum := sha256.Sum256(body)
-	etag := `W/"` + hex.EncodeToString(sum[:16]) + `"`
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("ETag", etag)
-	if strings.Contains(r.Header.Get("If-None-Match"), etag) {
-		w.WriteHeader(http.StatusNotModified)
-		return
+	if !NotModified(w, r, ETag(body)) {
+		Data(w, http.StatusOK, "application/json; charset=utf-8", body)
 	}
-	Data(w, http.StatusOK, "application/json; charset=utf-8", body)
 }

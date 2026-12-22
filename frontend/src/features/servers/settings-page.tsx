@@ -28,8 +28,7 @@ export function SettingsPage() {
   const { isAdmin } = useAuth()
   const settings = useSettings()
   const saved = useMemo(() => settingsDraft(server), [server])
-  const { draft, setDraft, dirty } = useDraft(saved)
-  const onChange = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }))
+  const { draft, patch: onChange, dirty } = useDraft(saved)
   const save = useUpdateServer(server.metadata.name, {
     onSuccess: () => {
       toast.success("Settings saved", {

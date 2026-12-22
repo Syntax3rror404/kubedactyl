@@ -6,6 +6,7 @@ import { apiTokenPrefix } from "@/app/config"
 import { Callout } from "@/base/components/callout"
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { CopyField } from "@/base/components/copy-button"
+import { SelectInput } from "@/base/components/fields"
 import { EmptyState, QueryState } from "@/base/components/query-state"
 import { useDraft } from "@/base/hooks/use-draft"
 import { formatDate, formatRelativeTime, plural } from "@/base/lib/format"
@@ -16,7 +17,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -73,22 +73,14 @@ export function TokensCard() {
             onChange={(e) => set("name", e.target.value)}
             aria-invalid={errors.name ? true : undefined}
           />
-          <Select items={lifetimes} value={days} onValueChange={(v) => v && set("days", v)}>
-            <SelectTrigger
-              className="sm:w-40"
-              aria-label="Lifetime"
-              aria-invalid={errors.expiresInDays ? true : undefined}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {lifetimes.map((d) => (
-                <SelectItem key={d.value} value={d.value}>
-                  {d.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SelectInput
+            className="sm:w-40"
+            aria-label="Lifetime"
+            aria-invalid={errors.expiresInDays ? true : undefined}
+            items={lifetimes}
+            value={days}
+            onChange={(v) => set("days", v)}
+          />
           <Button type="submit" disabled={!draft.name.trim() || create.isPending}>
             {create.isPending ? <Spinner /> : <PlusIcon />}
             Create

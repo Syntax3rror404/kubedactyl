@@ -2,10 +2,26 @@ package kube
 
 import (
 	"context"
+	"errors"
 
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+// ErrNotBound is returned for a claim that has no persistent volume (yet).
+var ErrNotBound = errors.New("the volume claim is not bound")
+
+// BoundVolume returns the name of the persistent volume the claim namespace/name is bound to.
+func BoundVolume(ctx context.Context, reader client.Reader, namespace, name string) (string, error) {
+	pvc := &corev1.PersistentVolumeClaim{}
+	if err := reader.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, pvc); err != nil {
+		return "", err
+	}
+	if pvc.Spec.VolumeName == "" || pvc.Status.Phase != corev1.ClaimBound {
+		return "", ErrNotBound
+	}
+	return pvc.Spec.VolumeName, nil
+}
 
 // SetReclaimPolicy changes what happens to a persistent volume when its claim is gone: Retain
 // keeps it for another claim, Delete removes it (at once when it is released already). A missing

@@ -10,17 +10,18 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/wait"
 	typedcorev1 "k8s.io/client-go/kubernetes/typed/core/v1"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"app/base/guard"
+	"app/base/kube"
 	"app/internal/tenancy"
 )
 
@@ -118,7 +119,7 @@ func (s *Service) probeNode(ctx context.Context, node string) (*Hardware, error)
 		return nil, err
 	}
 	defer func() {
-		_ = pods.Delete(context.Background(), pod.Name, metav1.DeleteOptions{GracePeriodSeconds: ptr.To[int64](0)})
+		_ = pods.Delete(context.Background(), pod.Name, metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))})
 	}()
 	return waitForProbe(ctx, pods, pod.Name)
 }
@@ -132,14 +133,11 @@ func (s *Service) probePod(node string) *corev1.Pod {
 		Spec: corev1.PodSpec{
 			NodeName:                     node,
 			RestartPolicy:                corev1.RestartPolicyNever,
-			ActiveDeadlineSeconds:        ptr.To[int64](60),
-			AutomountServiceAccountToken: ptr.To(false),
-			EnableServiceLinks:           ptr.To(false),
+			ActiveDeadlineSeconds:        new(int64(60)),
+			AutomountServiceAccountToken: new(false),
+			EnableServiceLinks:           new(false),
 			Tolerations:                  []corev1.Toleration{{Operator: corev1.TolerationOpExists}},
-			SecurityContext: &corev1.PodSecurityContext{
-				RunAsUser: ptr.To[int64](65534), RunAsGroup: ptr.To[int64](65534), RunAsNonRoot: ptr.To(true),
-				SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
-			},
+			SecurityContext:              kube.NonRoot(),
 			Containers: []corev1.Container{{
 				Name:    "probe",
 				Image:   s.HelperImage,
@@ -155,11 +153,7 @@ func (s *Service) probePod(node string) *corev1.Pod {
 						corev1.ResourceMemory: resource.MustParse("32Mi"),
 					},
 				},
-				SecurityContext: &corev1.SecurityContext{
-					AllowPrivilegeEscalation: ptr.To(false),
-					ReadOnlyRootFilesystem:   ptr.To(true),
-					Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
-				},
+				SecurityContext: kube.NoPrivileges(),
 			}},
 		},
 	}
@@ -167,29 +161,27 @@ func (s *Service) probePod(node string) *corev1.Pod {
 
 // waitForProbe polls the probe pod until it finished and parses its output.
 func waitForProbe(ctx context.Context, pods typedcorev1.PodInterface, name string) (*Hardware, error) {
-	deadline := time.Now().Add(probeTimeout)
-	for time.Now().Before(deadline) {
+	err := wait.PollUntilContextTimeout(ctx, time.Second, probeTimeout, true, func(ctx context.Context) (bool, error) {
 		p, err := pods.Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, err
+			return false, err
 		}
-		switch p.Status.Phase {
-		case corev1.PodSucceeded:
-			raw, err := pods.GetLogs(name, &corev1.PodLogOptions{Container: "probe"}).DoRaw(ctx)
-			if err != nil {
-				return nil, err
-			}
-			return parseProbe(string(raw)), nil
-		case corev1.PodFailed:
-			return nil, fmt.Errorf("probe pod failed: %s", cmp.Or(p.Status.Message, p.Status.Reason))
+		if p.Status.Phase == corev1.PodFailed {
+			return false, fmt.Errorf("probe pod failed: %s", cmp.Or(p.Status.Message, p.Status.Reason))
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(time.Second):
-		}
+		return p.Status.Phase == corev1.PodSucceeded, nil
+	})
+	if wait.Interrupted(err) {
+		return nil, errors.New("probe timed out (is the node reachable?)")
 	}
-	return nil, errors.New("probe timed out (is the node reachable?)")
+	if err != nil {
+		return nil, err
+	}
+	raw, err := pods.GetLogs(name, &corev1.PodLogOptions{Container: "probe"}).DoRaw(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return parseProbe(string(raw)), nil
 }
 
 // loadCache reads the persisted probe results once, so a panel restart does not probe again, and removes the
@@ -230,7 +222,7 @@ func (s *Service) removeProbePods(ctx context.Context) {
 		return
 	}
 	for _, p := range list.Items {
-		err := pods.Delete(ctx, p.Name, metav1.DeleteOptions{GracePeriodSeconds: ptr.To[int64](0)})
+		err := pods.Delete(ctx, p.Name, metav1.DeleteOptions{GracePeriodSeconds: new(int64(0))})
 		if client.IgnoreNotFound(err) != nil {
 			s.Log.Warn("removing an old hardware probe pod", "pod", p.Name, "err", err)
 		}
@@ -280,7 +272,7 @@ func (s *Service) ProbeNodes(ctx context.Context, nodes []string) {
 	if !s.loadCache(ctx) {
 		return
 	}
-	var wg sync.WaitGroup
+	var wg guard.Group
 	for _, node := range nodes {
 		s.mu.Lock()
 		e := s.hardware[node]

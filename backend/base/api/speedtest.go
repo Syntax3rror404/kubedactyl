@@ -88,9 +88,8 @@ func (a *API) startSpeedtest(w http.ResponseWriter, r *http.Request) {
 	if !a.DecodeOptional(w, r, &req) {
 		return
 	}
-	spec, err := a.Settings.Current(r.Context())
-	if err != nil {
-		a.Fail(w, r, err)
+	spec, ok := a.currentSettings(w, r)
+	if !ok {
 		return
 	}
 	run, err := a.Speedtest.Start(spec.SpeedtestServer, req.Browser)

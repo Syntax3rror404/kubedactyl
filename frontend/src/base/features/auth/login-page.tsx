@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Navigate, useNavigate, useSearchParams } from "react-router"
 import { KeyRoundIcon, LogInIcon } from "lucide-react"
 
-import { PasswordField } from "@/base/components/unveil-password"
+import { PasswordField, TextField } from "@/base/components/fields"
 import { VerifyMark, VERIFY_FAIL_MS, VERIFY_OK_MS, type VerifyState } from "@/base/components/verify-mark"
 import { AuthShell } from "@/base/features/auth/auth-shell"
 import { useDraft } from "@/base/hooks/use-draft"
@@ -11,8 +11,7 @@ import { useLogin, useMe, useOIDCSignIn, useSetupStatus } from "@/base/lib/queri
 import { fieldErrors } from "@/base/lib/validation"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { Field, FieldError, FieldGroup, FieldSeparator } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
 /** Why a sign-in through the identity provider failed (/login?sso=<reason>, set by the panel). */
@@ -161,16 +160,14 @@ export function LoginPage() {
           className={cn("transition-opacity duration-300", flow.state && "opacity-0")}
         >
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="username">Username</FieldLabel>
-              <Input
-                id="username"
-                autoComplete="username"
-                autoFocus
-                value={draft.username}
-                onChange={(e) => set("username", e.target.value)}
-              />
-            </Field>
+            <TextField
+              id="username"
+              label="Username"
+              autoComplete="username"
+              autoFocus
+              value={draft.username}
+              onChange={(v) => set("username", v)}
+            />
             <PasswordField
               id="password"
               label="Password"
@@ -190,7 +187,7 @@ export function LoginPage() {
                   <a
                     href={baseUrls.oidcStart(target)}
                     onClick={() => flow.wait("sso")}
-                    className={cn(buttonVariants({ variant: "outline", className: "w-full" }))}
+                    className={buttonVariants({ variant: "outline", className: "w-full" })}
                   >
                     <KeyRoundIcon />
                     Sign in with {sso.data.name}

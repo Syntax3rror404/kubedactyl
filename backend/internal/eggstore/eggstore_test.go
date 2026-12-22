@@ -81,9 +81,8 @@ func TestDeleteRefusesUsedEgg(t *testing.T) {
 }
 
 func TestCreateValidates(t *testing.T) {
-	var fields egg.FieldErrors
 	_, err := newStore(t).Create(context.Background(), &v1alpha1.EggSpec{DisplayName: "Paper"})
-	if !errors.As(err, &fields) {
+	if _, ok := errors.AsType[egg.FieldErrors](err); !ok {
 		t.Errorf("invalid egg: %v", err)
 	}
 }

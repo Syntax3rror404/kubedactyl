@@ -4,7 +4,6 @@ import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { EmptyState, QueryState } from "@/base/components/query-state"
-import { useRetained } from "@/base/hooks/use-retained"
 import { failed } from "@/base/lib/queries"
 import { fieldErrors } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
@@ -88,7 +87,7 @@ function Schedules({
     onError: failed(`run the ${k.noun.toLowerCase()}`),
   })
   const editing = dialog?.kind === "edit" ? dialog : null
-  const deleting = useRetained(dialog?.kind === "delete" ? dialog.name : null)
+  const deleting = dialog?.kind === "delete" ? dialog.name : null
   const shown = items.filter(k.show)
 
   // By name, not position: the list can change while the dialog is open.

@@ -1,10 +1,11 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
-	"sort"
+	"slices"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -182,7 +183,7 @@ func (a *API) listUsers(w http.ResponseWriter, r *http.Request) {
 		a.Fail(w, r, err)
 		return
 	}
-	sort.Slice(users.Items, func(i, j int) bool { return users.Items[i].Name < users.Items[j].Name })
+	slices.SortFunc(users.Items, func(a, b v1alpha1.User) int { return cmp.Compare(a.Name, b.Name) })
 	p := PrincipalOf(r)
 	list := []*v1alpha1.User{}
 	for i := range users.Items {

@@ -73,13 +73,9 @@ func (req UpdateServerRequest) Validate() error {
 //	@Failure		422		{object}	api.ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/servers/{server} [patch]
-func (a *API) updateServer(w http.ResponseWriter, r *http.Request) {
+func (a *API) updateServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req UpdateServerRequest
 	if !a.Decode(w, r, &req) {
-		return
-	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
 		return
 	}
 	e, ok := a.loadEgg(w, r, gs.Spec.EggRef)
@@ -103,8 +99,8 @@ func (a *API) updateServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.Audit(r, "server updated", "server", gs.Name)
-	a.Trigger(gs.Namespace, gs.Name)
-	api.JSON(w, http.StatusOK, visibleServer(p, gs, e, a.externalDomain(w, r)))
+	a.Ops.Trigger(gs.Namespace, gs.Name)
+	api.JSON(w, http.StatusOK, visibleServer(p, gs, e, a.externalDomain(r.Context())))
 }
 
 // applyServerUpdate applies the fields of the request to the server spec and validates them.

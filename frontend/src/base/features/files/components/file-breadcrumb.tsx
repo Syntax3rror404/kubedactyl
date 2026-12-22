@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react"
 import { HomeIcon } from "lucide-react"
 
+import { draggedNames, isFileDrag } from "@/base/features/files/lib/files"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -9,15 +10,16 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
-import { draggedNames, isFileDrag } from "@/features/servers/lib/files"
 import { cn } from "@/lib/utils"
 
-/** Clickable path segments below the server root (/home/container); parent segments accept dropped entries. */
-export function FilePathBreadcrumb({
+/** Clickable path segments below the root folder (named root); parent segments accept dropped entries. */
+export function FileBreadcrumb({
+  root,
   dir,
   onNavigate,
   onDropEntries,
 }: {
+  root: string
   dir: string
   onNavigate: (dir: string) => void
   onDropEntries?: (names: string[], target: string) => void
@@ -52,7 +54,7 @@ export function FilePathBreadcrumb({
             {...drop("/")}
           >
             <HomeIcon className="size-3.5" />
-            container
+            {root}
           </BreadcrumbLink>
         </BreadcrumbItem>
         {segments.map((seg, i) => {

@@ -5,8 +5,9 @@ import { toast } from "sonner"
 import { CodeEditor } from "@/base/components/code-editor"
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { QueryState } from "@/base/components/query-state"
+import { languageFor } from "@/base/features/files/lib/languages"
 import { useBeforeUnload } from "@/base/hooks/use-before-unload"
-import { failed } from "@/base/lib/queries"
+import { failed, useFileContent, useWriteFile } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -19,22 +20,20 @@ import {
 import { Kbd } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { languageFor } from "@/features/servers/lib/languages"
-import { useFileContent, useWriteFile } from "@/lib/queries"
 
 /** Opens a file in CodeMirror; the editor mounts once the content has loaded. */
 export function FileEditorDialog({
-  server,
+  path,
   file,
   isNew,
   onClose,
 }: {
-  server: string
+  path: string
   file: string
   isNew?: boolean
   onClose: () => void
 }) {
-  const content = useFileContent(server, file, !isNew)
+  const content = useFileContent(path, file, !isNew)
   // Unsaved changes ask before the dialog closes (button, Esc, click outside) or the tab goes.
   const [dirty, setDirty] = useState(false)
   useBeforeUnload(dirty)
@@ -51,7 +50,7 @@ export function FileEditorDialog({
           </DialogDescription>
         </DialogHeader>
         <QueryState query={isNew ? { ...content, data: "" } : content} skeleton={<Skeleton className="h-[60vh]" />}>
-          {(initial) => <EditorBody server={server} file={file} initial={initial} onClose={close} onDirty={setDirty} />}
+          {(initial) => <EditorBody path={path} file={file} initial={initial} onClose={close} onDirty={setDirty} />}
         </QueryState>
       </DialogContent>
       <ConfirmDialog
@@ -68,13 +67,13 @@ export function FileEditorDialog({
 }
 
 function EditorBody({
-  server,
+  path,
   file,
   initial,
   onClose,
   onDirty,
 }: {
-  server: string
+  path: string
   file: string
   initial: string
   onClose: () => void
@@ -83,7 +82,7 @@ function EditorBody({
   const [value, setValue] = useState(initial)
   const [saved, setSaved] = useState(initial)
   useEffect(() => onDirty(value !== saved), [value, saved, onDirty])
-  const save = useWriteFile(server, {
+  const save = useWriteFile(path, {
     onSuccess: (_, { content }) => {
       setSaved(content)
       toast.success(`${file} saved`)

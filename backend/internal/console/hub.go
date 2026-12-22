@@ -10,6 +10,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 
+	"app/base/guard"
 	"app/base/kube"
 )
 
@@ -162,7 +163,7 @@ func (h *Hub) Follow(server string, pod *corev1.Pod, kind Kind, m *Matcher) {
 	s.session = &session{uid: pod.UID, cancel: cancel}
 	s.done = ""
 	s.mu.Unlock()
-	go h.follow(ctx, pod.Namespace, server, pod.Name, pod.UID, kind, m)
+	guard.Go(h.log, func() { h.follow(ctx, pod.Namespace, server, pod.Name, pod.UID, kind, m) })
 }
 
 // Remove ends the output stream of a deleted server and forgets it.

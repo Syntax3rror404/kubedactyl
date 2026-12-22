@@ -1,4 +1,4 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SelectInput } from "@/base/components/fields"
 import type { ShareAccess } from "@/lib/types"
 
 /** What a subuser may do on a server; "none" is no share. */
@@ -20,18 +20,5 @@ export function AccessSelect({
   onChange: (value: AccessChoice) => void
   label: string
 }) {
-  return (
-    <Select items={choices} value={value} onValueChange={(v) => v && onChange(v)}>
-      <SelectTrigger className="w-32" aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {choices.map((c) => (
-          <SelectItem key={c.value} value={c.value}>
-            {c.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
+  return <SelectInput items={choices} value={value} onChange={onChange} className="w-32" aria-label={label} />
 }

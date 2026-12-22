@@ -1,6 +1,6 @@
+import { TextField } from "@/base/components/fields"
 import { USERNAME_RULE } from "@/base/lib/validation"
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import { FieldDescription, FieldError } from "@/components/ui/field"
 
 /**
  * The username of a new account: typed in lowercase (the only case usernames have), with the server's error or a
@@ -30,20 +30,19 @@ export function UsernameField({
   placeholder?: string
 }) {
   return (
-    <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={id}>Username</FieldLabel>
-      <Input
-        id={id}
-        autoComplete="username"
-        autoFocus={autoFocus}
-        readOnly={readOnly}
-        value={value}
-        onChange={(e) => onChange(e.target.value.toLowerCase())}
-        placeholder={placeholder}
-        aria-invalid={!!error}
-      />
-      {hint !== null && <UsernameHint error={error} hint={hint} />}
-    </Field>
+    <TextField
+      id={id}
+      label="Username"
+      autoComplete="username"
+      autoFocus={autoFocus}
+      readOnly={readOnly}
+      value={value}
+      onChange={(v) => onChange(v.toLowerCase())}
+      placeholder={placeholder}
+      invalid={!!error}
+      error={hint === null ? undefined : error}
+      hint={hint}
+    />
   )
 }
 

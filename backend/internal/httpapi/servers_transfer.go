@@ -6,7 +6,6 @@ import (
 	"app/api/v1alpha1"
 	"app/base/api"
 	"app/base/validation"
-	"app/internal/serverctl"
 	"app/internal/tenancy"
 )
 
@@ -36,17 +35,13 @@ func (req TransferRequest) Validate() error {
 //	@Failure		409		{object}	api.ErrorResponse	"the server is running or already belongs to the user"
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/transfer [post]
-func (a *API) transferServer(w http.ResponseWriter, r *http.Request) {
+func (a *API) transferServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req TransferRequest
 	if !a.Decode(w, r, &req) {
 		return
 	}
-	gs, ok := a.loadServer(w, r)
-	if !ok {
-		return
-	}
 	// Checked before ownerNamespace creates the target namespace, so a refused transfer leaves nothing behind.
-	if err := checkTransfer(gs, req.Owner); err != nil {
+	if err := a.Ops.CheckTransfer(gs, tenancy.Namespace(req.Owner)); err != nil {
 		a.Fail(w, r, err)
 		return
 	}
@@ -61,14 +56,5 @@ func (a *API) transferServer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.Audit(r, "server transferred", "server", gs.Name, "from", gs.Namespace, "to", namespace)
-	a.Trigger(moved.Namespace, moved.Name)
 	api.JSON(w, http.StatusOK, moved)
-}
-
-// checkTransfer refuses a server that already belongs to the owner or is not stopped.
-func checkTransfer(gs *v1alpha1.GameServer, owner string) error {
-	if gs.Namespace == tenancy.Namespace(owner) {
-		return serverctl.ErrSameOwner
-	}
-	return serverctl.Stopped(gs)
 }

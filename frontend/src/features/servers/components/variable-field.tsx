@@ -1,6 +1,5 @@
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
+import { FormField, SelectInput } from "@/base/components/fields"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import type { EggVariable } from "@/lib/types"
 
@@ -36,71 +35,64 @@ export function VariableField({
   const inRule = r.find((x) => x.startsWith("in:"))
   const isBool = r.includes("boolean") || r.includes("bool")
   const required = r.includes("required")
-  const id = `var-${variable.envVariable}`
-
-  let control: React.ReactNode
-  if (inRule) {
-    const options = inRule.slice(3).split(",")
-    control = (
-      <Select value={value} onValueChange={(v) => v && onChange(v)} disabled={disabled}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue placeholder="Select…" />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o} value={o}>
-              {o}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    )
-  } else if (isBool) {
-    const on = value === "1" || value.toLowerCase() === "true"
-    const trueValue =
-      /^(true|false)$/i.test(value) || /^(true|false)$/i.test(variable.defaultValue ?? "") ? "true" : "1"
-    const falseValue = trueValue === "true" ? "false" : "0"
-    control = (
-      <div className="flex h-9 items-center gap-3">
-        <Switch
-          id={id}
-          checked={on}
-          disabled={disabled}
-          onCheckedChange={(c) => onChange(c ? trueValue : falseValue)}
-        />
-        <span className="text-xs text-muted-foreground">{value || "-"}</span>
-      </div>
-    )
-  } else {
-    control = (
-      <Input
-        id={id}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={variable.defaultValue || (required ? "required" : "optional")}
-        className="text-sm"
-        aria-invalid={!!error}
-      />
-    )
-  }
 
   return (
-    <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={id} className="flex items-center justify-between gap-2">
+    <FormField
+      id={`var-${variable.envVariable}`}
+      label={
         <span>
           {variable.name}
           {required && <span className="text-destructive"> *</span>}
         </span>
+      }
+      aside={
         <code className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
           {variable.envVariable}
         </code>
-      </FieldLabel>
-      {control}
-      {variable.description && (
-        <FieldDescription className="line-clamp-3 whitespace-pre-line">{variable.description}</FieldDescription>
-      )}
-      <FieldError>{error}</FieldError>
-    </Field>
+      }
+      hint={variable.description && <span className="line-clamp-3 whitespace-pre-line">{variable.description}</span>}
+      error={error}
+    >
+      {(control) =>
+        inRule ? (
+          <SelectInput
+            {...control}
+            items={inRule
+              .slice(3)
+              .split(",")
+              .map((o) => ({ value: o, label: o }))}
+            value={value}
+            onChange={onChange}
+            placeholder="Select…"
+            disabled={disabled}
+          />
+        ) : isBool ? (
+          <div className="flex h-9 items-center gap-3">
+            <Switch
+              {...control}
+              checked={value === "1" || value.toLowerCase() === "true"}
+              disabled={disabled}
+              onCheckedChange={(on) => onChange(boolText(variable, value, on))}
+            />
+            <span className="text-xs text-muted-foreground">{value || "-"}</span>
+          </div>
+        ) : (
+          <Input
+            {...control}
+            value={value}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={variable.defaultValue || (required ? "required" : "optional")}
+            className="text-sm"
+          />
+        )
+      }
+    </FormField>
   )
+}
+
+/** How the variable writes on and off: "true"/"false" when its value or default does, else "1"/"0". */
+function boolText(variable: EggVariable, value: string, on: boolean) {
+  const words = [value, variable.defaultValue ?? ""].some((v) => /^(true|false)$/i.test(v))
+  return words ? String(on) : on ? "1" : "0"
 }
