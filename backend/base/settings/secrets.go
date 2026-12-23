@@ -57,8 +57,12 @@ func (s *Store) UpdateSecrets(ctx context.Context, values map[string]string) err
 	return s.writeSecret(ctx, AppSecret, values)
 }
 
-// Secrets returns the app's stored secrets by name. Like Current, it keeps them in memory until they change.
+// Secrets returns the app's stored secrets by name. Like Current, it keeps them in memory until they change. For an
+// app without secrets nothing is read: its role does not allow it.
 func (s *Store) Secrets(ctx context.Context) (map[string]string, error) {
+	if _, ok := s.App.(AppSecrets); !ok {
+		return nil, nil
+	}
 	return s.secrets.get(ctx, func(ctx context.Context) (map[string]string, error) {
 		return s.readSecret(ctx, AppSecret)
 	})

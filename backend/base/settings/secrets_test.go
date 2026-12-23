@@ -49,13 +49,17 @@ func TestAppSecrets(t *testing.T) {
 	if set, _ := s.SecretsSet(ctx); !slices.Equal(set, []string{"token"}) {
 		t.Fatalf("kept %v", set)
 	}
+	// An app without secrets does not even read them: its role has no access.
+	plain := &Store{Client: c, Reader: c, Namespace: namespace}
+	if set, err := plain.SecretsSet(ctx); err != nil || len(set) != 0 {
+		t.Errorf("an app without secrets read %v %v", set, err)
+	}
 	if err := s.UpdateSecrets(ctx, map[string]string{"token": ""}); err != nil {
 		t.Fatal(err)
 	}
 	if set, _ := s.SecretsSet(ctx); len(set) != 0 {
 		t.Fatalf("removed %v", set)
 	}
-	plain := &Store{Client: c, Reader: c, Namespace: namespace}
 	if err := plain.CheckSecrets(map[string]string{"token": "t"}); err == nil {
 		t.Error("an app without secrets took one")
 	}
