@@ -64,7 +64,6 @@ export function DialogForm({
 }: DialogFormProps) {
   return (
     <form
-      className="min-w-0"
       onSubmit={(e) => {
         e.preventDefault()
         onSubmit()

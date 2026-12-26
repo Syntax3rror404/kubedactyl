@@ -1,9 +1,10 @@
+import { FileCodeIcon, LayoutDashboardIcon, ScrollTextIcon, VariableIcon } from "lucide-react"
 import { CodeEditor } from "@/base/components/code-editor"
-import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
+import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { EggOverview } from "@/features/eggs/components/egg-overview"
 import { installRuntime } from "@/features/eggs/lib/describe"
 import type { EggSpec } from "@/lib/types"
@@ -13,12 +14,14 @@ export function EggTabs({ spec: s }: { spec: EggSpec }) {
   const { container, entrypoint } = installRuntime(s)
   return (
     <Tabs defaultValue="overview">
-      <ScrollableTabsList>
-        <TabsTrigger value="overview">Overview</TabsTrigger>
-        <TabsTrigger value="variables">Variables ({s.variables?.length ?? 0})</TabsTrigger>
-        <TabsTrigger value="config">Config files ({s.configFiles?.length ?? 0})</TabsTrigger>
-        <TabsTrigger value="install">Install script</TabsTrigger>
-      </ScrollableTabsList>
+      <IconTabsList
+        tabs={[
+          { value: "overview", label: "Overview", icon: LayoutDashboardIcon },
+          { value: "variables", label: "Variables", icon: VariableIcon, count: s.variables?.length ?? 0 },
+          { value: "config", label: "Config files", icon: FileCodeIcon, count: s.configFiles?.length ?? 0 },
+          { value: "install", label: "Install script", icon: ScrollTextIcon },
+        ]}
+      />
 
       <TabsContent value="overview" className="grid gap-5 pt-4 lg:grid-cols-2">
         <EggOverview spec={s} />

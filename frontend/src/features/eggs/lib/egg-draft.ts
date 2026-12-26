@@ -1,3 +1,12 @@
+import {
+  ActivityIcon,
+  LayersIcon,
+  ScrollTextIcon,
+  SlidersHorizontalIcon,
+  VariableIcon,
+  type LucideIcon,
+} from "lucide-react"
+
 import { fieldErrors } from "@/base/lib/validation"
 import type { EggSpec } from "@/lib/types"
 
@@ -24,6 +33,7 @@ export type SectionId = "config" | "images" | "process" | "variables" | "install
 export const sections: {
   id: SectionId
   title: string
+  icon: LucideIcon
   description: string
   fields: string[]
   /** The wizard lets users skip it. */
@@ -32,12 +42,14 @@ export const sections: {
   {
     id: "config",
     title: "Configuration",
+    icon: SlidersHorizontalIcon,
     description: "Name, author and how the egg is listed.",
     fields: ["displayName", "author", "description", "features", "tags", "fileDenylist"],
   },
   {
     id: "images",
     title: "Images & startup",
+    icon: LayersIcon,
     description: "Runtime images, the startup commands and how the server stops.",
     fields: ["dockerImages", "startupCommands", "stop"],
   },
@@ -45,6 +57,7 @@ export const sections: {
     id: "process",
     optional: true,
     title: "Process management",
+    icon: ActivityIcon,
     description: "When the server counts as running and which config files are adjusted before every start.",
     fields: ["startupDone", "stripAnsi", "configFiles"],
   },
@@ -52,6 +65,7 @@ export const sections: {
     id: "variables",
     optional: true,
     title: "Variables",
+    icon: VariableIcon,
     description: "Settings users see on the Startup page, passed as environment variables.",
     fields: ["variables"],
   },
@@ -59,6 +73,7 @@ export const sections: {
     id: "install",
     optional: true,
     title: "Install script",
+    icon: ScrollTextIcon,
     description: "Runs once when a server is installed or reinstalled.",
     fields: ["install"],
   },

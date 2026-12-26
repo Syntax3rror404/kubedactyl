@@ -39,7 +39,7 @@ export function PoolsCard({ draft, onChange, errors }: SettingsCardProps) {
       contentClassName="px-0"
     >
       {loadError ? (
-        <Callout tone="warning" icon={<AlertTriangleIcon />} className="mx-6">
+        <Callout tone="warning" icon={<AlertTriangleIcon />} className="mx-6 w-auto">
           <p>{loadError}</p>
         </Callout>
       ) : !pools ? (

@@ -165,4 +165,9 @@
   [data-slot="table"] {
     @apply tabular-nums;
   }
+  /* A long value (the name of a disk) is cut inside its field instead of widening the form past a phone's edge. */
+  [data-slot="dialog-content"] > *,
+  [data-slot="field"] {
+    @apply min-w-0;
+  }
 }

@@ -28,7 +28,7 @@ export function StorageClassesCard({ draft, onChange, errors }: SettingsCardProp
       contentClassName="px-0"
     >
       {query.error ? (
-        <Callout tone="warning" icon={<AlertTriangleIcon />} className="mx-6">
+        <Callout tone="warning" icon={<AlertTriangleIcon />} className="mx-6 w-auto">
           <p>{query.error.message}</p>
         </Callout>
       ) : !classes ? (

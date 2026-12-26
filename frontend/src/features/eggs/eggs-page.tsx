@@ -1,15 +1,14 @@
 import { useState } from "react"
-import { EggIcon as EggLucide, PlusIcon } from "lucide-react"
+import { EggIcon as EggLucide, LibraryIcon, PlusIcon } from "lucide-react"
 import { Link } from "react-router"
 
 import { CardGrid, EmptyState, QueryState, SkeletonGrid } from "@/base/components/query-state"
-import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
+import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { SearchInput } from "@/base/components/search-input"
 import { useTabParam } from "@/base/hooks/use-tab-param"
 import { PageHeader } from "@/base/layout/page-header"
-import { EggCountBadge } from "@/components/common/egg-count-badge"
 import { buttonVariants } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { EggCard } from "@/features/eggs/components/egg-card"
 import { EggImportDialog } from "@/features/eggs/components/egg-import-dialog"
 import { EggLibrary } from "@/features/eggs/components/egg-library"
@@ -43,19 +42,18 @@ export function EggsPage() {
         }
       />
       <Tabs value={tab} onValueChange={(v) => setTab(v)}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <ScrollableTabsList>
-            <TabsTrigger value="installed">
-              Installed
-              {installed && <EggCountBadge count={installed.length} />}
-            </TabsTrigger>
-            <TabsTrigger value="library">
-              Library
-              {library && <EggCountBadge count={library.reduce((n, r) => n + r.eggs.length, 0)} />}
-            </TabsTrigger>
-          </ScrollableTabsList>
-          <SearchInput value={search} onChange={setSearch} placeholder="Search name, author or tag" />
-        </div>
+        <IconTabsList
+          tabs={[
+            { value: "installed", label: "Installed", icon: EggLucide, count: installed?.length },
+            {
+              value: "library",
+              label: "Library",
+              icon: LibraryIcon,
+              count: library?.reduce((n, r) => n + r.eggs.length, 0),
+            },
+          ]}
+        />
+        <SearchInput value={search} onChange={setSearch} placeholder="Search name, author or tag" className="mt-4" />
         <TabsContent value="installed" className="pt-4">
           <InstalledEggs search={search} />
         </TabsContent>

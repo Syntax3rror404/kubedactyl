@@ -5,7 +5,7 @@ import { toast } from "sonner"
 
 import { Callout } from "@/base/components/callout"
 import { QueryState } from "@/base/components/query-state"
-import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
+import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { UnsavedGuard } from "@/base/components/unsaved-guard"
 import { useDraft } from "@/base/hooks/use-draft"
 import { PageHeader } from "@/base/layout/page-header"
@@ -18,7 +18,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { EggSection } from "@/features/eggs/components/editor/egg-section"
 import { errorCount, firstErrorSection, sections, type SectionId } from "@/features/eggs/lib/egg-draft"
 import { useEgg, useServers, useUpdateEgg } from "@/lib/queries"
@@ -81,21 +81,21 @@ function EggEditor({ egg }: { egg: Egg }) {
         </Callout>
       )}
       <Tabs value={tab} onValueChange={setTab}>
-        <ScrollableTabsList>
-          {sections.map((s) => {
+        <IconTabsList
+          tabs={sections.map((s) => {
             const count = errorCount(errors, s.id)
-            return (
-              <TabsTrigger key={s.id} value={s.id}>
-                {s.title}
-                {count > 0 && (
-                  <Badge variant="destructive" className="ml-1 h-4 px-1 text-[10px]">
-                    {count}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            )
+            return {
+              value: s.id,
+              label: s.title,
+              icon: s.icon,
+              badge: count > 0 && (
+                <Badge variant="destructive" className="h-4 px-1 text-[10px]">
+                  {count}
+                </Badge>
+              ),
+            }
           })}
-        </ScrollableTabsList>
+        />
         {sections.map((s) => (
           <TabsContent key={s.id} value={s.id} className="pt-2">
             <Card>

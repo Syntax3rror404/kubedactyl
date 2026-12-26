@@ -15,8 +15,8 @@ import { Link, Navigate, Outlet, useLocation, useParams } from "react-router"
 
 import { Callout } from "@/base/components/callout"
 import { CopyButton } from "@/base/components/copy-button"
+import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { QueryState } from "@/base/components/query-state"
-import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
 import { FilesPodLight } from "@/base/features/files/components/files-pod-light"
 import { useAuth } from "@/base/hooks/use-auth"
 import { PageHeader } from "@/base/layout/page-header"
@@ -25,7 +25,7 @@ import { EggIcon } from "@/components/common/egg-icon"
 import { RemovingBadge, StatusBadge, SuspendedBadge } from "@/components/common/status-badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs } from "@/components/ui/tabs"
 import {
   MigrationNotice,
   RemovingNotice,
@@ -55,14 +55,14 @@ export interface ServerContext {
 }
 
 const tabs = [
-  { to: "", label: "Console", icon: TerminalIcon },
-  { to: "files", label: "Files", icon: FolderIcon },
-  { to: "startup", label: "Startup", icon: SlidersHorizontalIcon },
-  { to: "schedules", label: "Schedules", icon: CalendarClockIcon },
-  { to: "tasks", label: "Tasks", icon: ZapIcon },
-  { to: "backups", label: "Backups", icon: ArchiveIcon },
-  { to: "diagnostics", label: "Diagnostics", icon: StethoscopeIcon },
-  { to: "settings", label: "Settings", icon: SettingsIcon },
+  { value: "", label: "Console", icon: TerminalIcon },
+  { value: "files", label: "Files", icon: FolderIcon },
+  { value: "startup", label: "Startup", icon: SlidersHorizontalIcon },
+  { value: "schedules", label: "Schedules", icon: CalendarClockIcon },
+  { value: "tasks", label: "Tasks", icon: ZapIcon },
+  { value: "backups", label: "Backups", icon: ArchiveIcon },
+  { value: "diagnostics", label: "Diagnostics", icon: StethoscopeIcon },
+  { value: "settings", label: "Settings", icon: SettingsIcon },
 ]
 
 /**
@@ -186,22 +186,17 @@ function ServerFrame({ gs }: { gs: GameServer }) {
         <SuspendedNotice />
       ) : (
         <>
-          <Tabs value={current}>
-            <ScrollableTabsList>
-              {(full ? tabs : tabs.slice(0, 1)).map((t) => (
-                <TabsTrigger
-                  key={t.to}
-                  value={t.to}
-                  nativeButton={false}
-                  render={<Link to={t.to ? `${base}/${t.to}` : base} />}
-                >
-                  <t.icon />
-                  {t.label}
-                  {t.to === "files" && <FilesPodLight path={serverFiles(name)} />}
-                </TabsTrigger>
-              ))}
-            </ScrollableTabsList>
-          </Tabs>
+          {full && (
+            <Tabs value={current}>
+              <IconTabsList
+                tabs={tabs.map((t) => ({
+                  ...t,
+                  to: t.value ? `${base}/${t.value}` : base,
+                  badge: t.value === "files" && <FilesPodLight path={serverFiles(name)} />,
+                }))}
+              />
+            </Tabs>
+          )}
 
           {/* Keyed by server so form state of the tabs starts fresh for every server */}
           <Outlet key={name} context={{ server: gs, egg: egg.data } satisfies ServerContext} />
