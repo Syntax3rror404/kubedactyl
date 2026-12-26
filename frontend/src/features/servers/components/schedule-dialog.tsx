@@ -48,7 +48,7 @@ export function ScheduleDialog({
 
   return (
     <FormDialog
-      className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+      className="sm:max-w-2xl"
       title={isNew ? `New ${noun}` : `Edit ${initial.name}`}
       description={
         isTask

@@ -170,4 +170,9 @@
   [data-slot="field"] {
     @apply min-w-0;
   }
+  /* A dialog taller than the screen scrolls inside, so its buttons stay within reach on a phone. */
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    @apply max-h-[calc(100dvh-2rem)] overflow-y-auto;
+  }
 }
