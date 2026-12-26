@@ -35,14 +35,14 @@ export function IconTabsList({ tabs }: { tabs: (IconTab | false | undefined)[] }
       variant="line"
       style={{ "--columns": columns } as CSSProperties}
       className={cn(
-        "relative grid w-full items-stretch border bg-card p-1.5",
-        "group-data-horizontal/tabs:h-auto data-[variant=line]:rounded-2xl",
+        "relative grid w-full items-stretch border bg-card p-1",
+        "group-data-horizontal/tabs:h-auto data-[variant=line]:rounded-xl",
         "grid-cols-[repeat(var(--columns),minmax(0,1fr))] lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none",
       )}
     >
       <TabsPrimitive.Indicator
         className={cn(
-          "absolute top-0 left-0 h-(--active-tab-height) w-(--active-tab-width) rounded-xl border bg-muted",
+          "absolute top-0 left-0 h-(--active-tab-height) w-(--active-tab-width) rounded-lg border bg-muted",
           "translate-x-(--active-tab-left) translate-y-(--active-tab-top) dark:border-input dark:bg-input/30",
           "transition-transform duration-300 motion-reduce:transition-none",
         )}
@@ -54,12 +54,12 @@ export function IconTabsList({ tabs }: { tabs: (IconTab | false | undefined)[] }
           nativeButton={!to}
           render={to ? <Link to={to} /> : undefined}
           className={cn(
-            "h-auto flex-col justify-start rounded-xl px-1 py-2.5",
+            "h-auto flex-col justify-start gap-1 rounded-lg px-1 py-1.5",
             "text-center text-xs leading-tight whitespace-normal after:hidden sm:text-sm",
           )}
         >
           <span className="relative">
-            <t.icon className="size-5" />
+            <t.icon className="size-4.5" />
             {t.badge && <span className="absolute -top-1 left-full flex">{t.badge}</span>}
           </span>
           <span>
