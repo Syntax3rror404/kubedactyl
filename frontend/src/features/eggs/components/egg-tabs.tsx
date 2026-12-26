@@ -1,4 +1,5 @@
 import { FileCodeIcon, LayoutDashboardIcon, ScrollTextIcon, VariableIcon } from "lucide-react"
+
 import { CodeEditor } from "@/base/components/code-editor"
 import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { Badge } from "@/components/ui/badge"
