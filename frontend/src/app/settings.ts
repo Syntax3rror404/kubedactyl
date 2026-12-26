@@ -1,6 +1,8 @@
 // What this app adds to the shared settings page (base/features/settings): its settings in the form and its cards
 // next to the base's (branding, legal texts, security, single sign-on, upgrades, versions).
 
+import { ServerIcon } from "lucide-react"
+
 import type { PanelSettings, UpdateSettingsRequest } from "@/base/lib/types"
 import { AddressCard } from "@/features/settings/address-card"
 import { EggLibrariesCard } from "@/features/settings/egg-libraries-card"
@@ -43,6 +45,7 @@ export const settingsCards = {
     {
       value: "servers",
       label: "Servers",
+      icon: ServerIcon,
       cards: [AddressCard, StorageClassesCard, PoolsCard, EggLibrariesCard, KubeApiCard],
     },
   ],

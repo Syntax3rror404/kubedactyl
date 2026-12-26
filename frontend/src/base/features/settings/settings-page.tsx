@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { SaveIcon, Undo2Icon } from "lucide-react"
+import { ArrowUpCircleIcon, KeyRoundIcon, SaveIcon, SlidersHorizontalIcon, Undo2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { appSettingsDraft, settingsCards } from "@/app/settings"
+import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { QueryState } from "@/base/components/query-state"
-import { ScrollableTabsList } from "@/base/components/scrollable-tabs-list"
 import { BrandingCard } from "@/base/features/settings/branding-card"
 import { LegalCard } from "@/base/features/settings/legal-card"
 import { SecurityCard } from "@/base/features/settings/security-card"
@@ -22,7 +22,7 @@ import { fieldErrors } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 
 const header = { title: "Settings" }
 
@@ -77,6 +77,7 @@ function SettingsForm({ stored }: { stored: PanelSettings }) {
     {
       value: "general",
       label: "General",
+      icon: SlidersHorizontalIcon,
       content: (
         <>
           <BrandingCard {...cards} />
@@ -91,6 +92,7 @@ function SettingsForm({ stored }: { stored: PanelSettings }) {
     {
       value: "sign-in",
       label: "Sign-in",
+      icon: KeyRoundIcon,
       content: (
         <>
           <SecurityCard {...cards} {...settingsCards.security} />
@@ -101,11 +103,13 @@ function SettingsForm({ stored }: { stored: PanelSettings }) {
     ...settingsCards.tabs.map((t) => ({
       value: t.value,
       label: t.label,
+      icon: t.icon,
       content: t.cards.map((Card, i) => <Card key={i} {...cards} />),
     })),
     {
       value: "updates",
       label: "Updates",
+      icon: ArrowUpCircleIcon,
       content: (
         <>
           <UpgradeCard />
@@ -135,13 +139,7 @@ function SettingsForm({ stored }: { stored: PanelSettings }) {
         }
       />
       <Tabs value={tab} onValueChange={(v: string) => setTab(v)} className="gap-6">
-        <ScrollableTabsList>
-          {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </ScrollableTabsList>
+        <IconTabsList tabs={tabs} />
         {/* Every tab stays mounted: the form is one, and cards hold what is typed but not in the draft yet. */}
         <div key={resets} ref={panels}>
           {tabs.map((t) => (
