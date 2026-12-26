@@ -21,7 +21,7 @@ export function AppLayout() {
   return (
     <SidebarProvider defaultOpen={sidebarDefaultOpen()}>
       <AppSidebar />
-      <SidebarInset className="relative overflow-hidden">
+      <SidebarInset className="relative overflow-clip">
         {/* Subtle wavy dot grid over the whole width, full down to the middle of the screen, then fading out */}
         <WaveDots className="absolute inset-x-0 top-0 h-svh w-full text-border [mask-image:linear-gradient(to_bottom,black_50%,transparent_100%)]" />
         <SiteHeader />
