@@ -65,6 +65,10 @@ Measures for exposing the panel to the internet:
   `kubedactyl-isolation`: game servers (which run user uploaded plugins/mods) only reach the
   internet, the cluster DNS and the user's own servers, not other namespaces, nodes, the Kubernetes
   API, cloud metadata or private networks. Verified live with and without the policy.
+  An administrator opens a namespace, e.g. one with a database, to all game servers with a label:
+  `kubectl label namespace databases kubedactyl.io/allow-game-servers=true`. It covers every pod and port
+  there, so protect the database with a password. Policies of that namespace still apply. Removing the label
+  closes it again; the network plugin can take up to a minute for either.
 - **Pods:** no pod gets a service account token. Game pods run as UID 988 with a read-only root filesystem
   and no capabilities. The files helper runs file operations the same way; only its init container hands files
   back to UID 988 as root, without following links. The panel uses a files pod only when its server controls it

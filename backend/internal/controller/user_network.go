@@ -21,6 +21,10 @@ import (
 // NetworkPolicyName is the egress policy in every user namespace.
 const NetworkPolicyName = "kubedactyl-isolation"
 
+// LabelAllowGameServers with the value "true" opens a namespace (e.g. of a database) to all game servers.
+// An administrator sets it on the namespace, the panel never does.
+const LabelAllowGameServers = "kubedactyl.io/allow-game-servers"
+
 // Private, shared and link-local ranges: the cluster, the LAN, node and cloud metadata addresses.
 var privateV4 = []string{
 	"10.0.0.0/8",
@@ -32,9 +36,9 @@ var privateV4 = []string{
 }
 var privateV6 = []string{"fc00::/7", "fe80::/10", "::1/128"}
 
-// IsolationPolicy lets the pods of a user namespace reach the internet, the cluster DNS
-// and each other, but not other namespaces, nodes, the Kubernetes API or the LAN. Game
-// servers run user supplied files (plugins, mods), so they are treated as untrusted.
+// IsolationPolicy lets the pods of a user namespace reach the internet, the cluster DNS, each other
+// and namespaces labeled LabelAllowGameServers, but not other namespaces, nodes, the Kubernetes API or
+// the LAN. Game servers run user supplied files (plugins, mods), so they are treated as untrusted.
 // Incoming traffic (players via the load balancer) is not restricted.
 func IsolationPolicy(namespace string) *networkingv1.NetworkPolicy {
 	udp, tcp := corev1.ProtocolUDP, corev1.ProtocolTCP
@@ -61,6 +65,11 @@ func IsolationPolicy(namespace string) *networkingv1.NetworkPolicy {
 					},
 					Ports: []networkingv1.NetworkPolicyPort{{Protocol: &udp, Port: &dns}, {Protocol: &tcp, Port: &dns}},
 				},
+				{To: []networkingv1.NetworkPolicyPeer{{
+					NamespaceSelector: &metav1.LabelSelector{
+						MatchLabels: map[string]string{LabelAllowGameServers: "true"},
+					},
+				}}},
 				{To: []networkingv1.NetworkPolicyPeer{
 					{IPBlock: &networkingv1.IPBlock{CIDR: "0.0.0.0/0", Except: privateV4}},
 					{IPBlock: &networkingv1.IPBlock{CIDR: "::/0", Except: privateV6}},
