@@ -357,6 +357,7 @@ Tailwind CSS, which produce the shipped JavaScript and CSS.
 | github.com/blang/semver/v4 | MIT |
 | github.com/cespare/xxhash/v2 | MIT |
 | github.com/chai2010/gettext-go | BSD-3-Clause |
+| github.com/clipperhouse/uax29/v2 | MIT |
 | github.com/cloudflare/circl | BSD-3-Clause |
 | github.com/coder/websocket | ISC |
 | github.com/coreos/go-oidc/v3 | Apache-2.0 |
