@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   EggIcon as EggLucide,
   HardDriveIcon,
@@ -16,6 +16,7 @@ import { SearchInput } from "@/base/components/search-input"
 import { useAuth } from "@/base/hooks/use-auth"
 import { PageHeader } from "@/base/layout/page-header"
 import { userName } from "@/base/lib/format"
+import { useSettings } from "@/base/lib/queries"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ServerCard } from "@/features/dashboard/server-card"
 import { filterServers, isActive, type ServerFilterState, type StatusFilter } from "@/features/dashboard/server-filter"
@@ -26,11 +27,12 @@ import { useClusterInfo, useEggs, useServers } from "@/lib/queries"
 export function DashboardPage() {
   const servers = useServers()
   const eggs = useEggs()
+  const domain = useSettings().data?.externalDomain
   const { isAdmin, user } = useAuth()
   const cluster = useClusterInfo(isAdmin)
   const list = servers.data ?? []
   const running = list.filter(isActive).length
-  const eggByName = new Map((eggs.data ?? []).map((e) => [e.metadata.name, e]))
+  const eggByName = useMemo(() => new Map(eggs.data?.map((e) => [e.metadata.name, e])), [eggs.data])
   const total = (key: "memoryMiB" | "diskMiB") => formatMiB(list.reduce((sum, s) => sum + s.spec.resources[key], 0))
   // The tiles show placeholders until the list is there.
   const tile = (value: () => string) => (servers.isLoading ? null : value())
@@ -95,7 +97,7 @@ export function DashboardPage() {
             ) : (
               <CardGrid>
                 {shown.map((gs) => (
-                  <ServerCard key={gs.metadata.uid} server={gs} egg={eggByName.get(gs.spec.eggRef)} />
+                  <ServerCard key={gs.metadata.uid} server={gs} egg={eggByName.get(gs.spec.eggRef)} domain={domain} />
                 ))}
               </CardGrid>
             )}

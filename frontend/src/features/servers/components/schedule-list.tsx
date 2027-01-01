@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/base/components/confirm-dialog"
 import { EmptyState, QueryState } from "@/base/components/query-state"
+import { ApiError } from "@/base/lib/api"
 import { failed } from "@/base/lib/queries"
 import { fieldErrors } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
@@ -11,10 +12,11 @@ import { ScheduleCard } from "@/features/servers/components/schedule-card"
 import { ScheduleDialog } from "@/features/servers/components/schedule-dialog"
 import { dailyRestart, emptySchedule, emptyTask, goodbyeTask } from "@/features/servers/lib/schedules"
 import { useRunSchedule, useSchedules, useUpdateSchedules } from "@/lib/queries"
-import type { Schedule, ScheduleView } from "@/lib/types"
+import type { Schedule, ScheduleList as ScheduleData, ScheduleView } from "@/lib/types"
 
 // One state for all dialogs of the page; original is the saved name of the edited entry (null = new entry).
-type Dialog = { kind: "edit"; schedule: Schedule; original: string | null } | { kind: "delete"; name: string } | null
+type Dialog =
+  { kind: "edit"; schedule: Schedule; original: string | null } | { kind: "delete"; schedule: Schedule } | null
 
 const plain = ({ name, cron, event, enabled, onlyWhenOnline, tasks }: ScheduleView | Schedule): Schedule => ({
   name,
@@ -57,44 +59,57 @@ export function ScheduleList({ server, kind }: { server: string; kind: Kind }) {
   const list = useSchedules(server)
   return (
     <QueryState query={list}>
-      {(data) => <Schedules server={server} items={data.items} timeZone={data.timeZone} kind={kind} />}
+      {(data) => <Schedules server={server} data={data} kind={kind} reload={() => void list.refetch()} />}
     </QueryState>
   )
 }
 
 function Schedules({
   server,
-  items,
-  timeZone,
+  data: { items, timeZone, generation },
   kind,
+  reload,
 }: {
   server: string
-  items: ScheduleView[]
-  timeZone: string
+  data: ScheduleData
   kind: Kind
+  reload: () => void
 }) {
   const k = kinds[kind]
   const [dialog, setDialog] = useState<Dialog>(null)
-  const save = useUpdateSchedules(server, { onSuccess: () => setDialog(null) })
+  const save = useUpdateSchedules(server, {
+    onSuccess: () => setDialog(null),
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 409) reload()
+    },
+  })
   // Saves from the dialog show their error there; toggles and deletes as a toast.
   const saveList = (next: Schedule[], done: string, fromDialog = false) =>
-    save.mutate(next, {
-      onSuccess: () => toast.success(`${k.noun} ${done}`),
-      onError: fromDialog ? undefined : failed(`save the ${k.noun.toLowerCase()}s`),
-    })
+    save.mutate(
+      { items: next, generation },
+      {
+        onSuccess: () => toast.success(`${k.noun} ${done}`),
+        onError: fromDialog ? undefined : failed(`save the ${k.noun.toLowerCase()}s`),
+      },
+    )
   const run = useRunSchedule(server, {
     onSuccess: (_, name) => toast.success(`${k.noun} “${name}” started`, { description: "Follow it in the console." }),
     onError: failed(`run the ${k.noun.toLowerCase()}`),
   })
   const editing = dialog?.kind === "edit" ? dialog : null
-  const deleting = dialog?.kind === "delete" ? dialog.name : null
+  const deleting = dialog?.kind === "delete" ? dialog.schedule : null
   const shown = items.filter(k.show)
+  const original = deleting ?? (editing?.original ? editing.schedule : null)
+  const current = original && items.find((s) => s.name === original.name)
+  const stale = !!original && (!current || JSON.stringify(plain(current)) !== JSON.stringify(original))
+  const changed = "This entry changed or was removed. Close the dialog and review the current list."
 
   // By name, not position: the list can change while the dialog is open.
   const replace = (original: string | null, s: Schedule, fromDialog = false) => {
     const next = items.map(plain)
     const i = next.findIndex((x) => x.name === original)
-    if (i < 0) next.push(s)
+    if (original === null) next.push(s)
+    else if (i < 0 || stale) return
     else next[i] = s
     saveList(next, original === null ? "created" : "saved", fromDialog)
   }
@@ -140,7 +155,7 @@ function Schedules({
               onToggle={(enabled) => replace(s.name, { ...plain(s), enabled })}
               onRun={() => run.mutate(s.name)}
               onEdit={() => edit(plain(s), s.name)}
-              onDelete={() => setDialog({ kind: "delete", name: s.name })}
+              onDelete={() => setDialog({ kind: "delete", schedule: plain(s) })}
             />
           ))}
         </div>
@@ -153,6 +168,7 @@ function Schedules({
           timeZone={timeZone}
           takenNames={items.filter((s) => s.name !== editing.original).map((s) => s.name)}
           saving={save.isPending}
+          conflict={stale ? changed : undefined}
           errors={fieldErrors(save.error)}
           onSubmit={(s) => replace(editing.original, s, true)}
           onClose={() => (setDialog(null), save.reset())}
@@ -162,11 +178,14 @@ function Schedules({
       <ConfirmDialog
         open={dialog?.kind === "delete"}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={`Delete ${k.noun.toLowerCase()} “${deleting}”?`}
-        description={`The ${k.noun.toLowerCase()} stops running. A run in progress finishes its current step.`}
+        title={`Delete ${k.noun.toLowerCase()} “${deleting?.name}”?`}
+        description={
+          stale ? changed : `The ${k.noun.toLowerCase()} stops running. A run in progress finishes its current step.`
+        }
         confirmLabel="Delete"
         destructive
-        onConfirm={() => deleting && remove(deleting)}
+        disabled={stale || save.isPending}
+        onConfirm={() => deleting && !stale && remove(deleting.name)}
       />
     </div>
   )

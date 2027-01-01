@@ -1,6 +1,7 @@
 import { MoonIcon, PlayIcon } from "lucide-react"
 
 import { ProgressStripe } from "@/base/components/callout"
+import { ErrorState } from "@/base/components/query-state"
 import { plural } from "@/base/lib/format"
 import type { useFilesSession } from "@/base/lib/queries"
 import { Button } from "@/components/ui/button"
@@ -25,6 +26,7 @@ export function FilesSessionGate({
 }) {
   const { view, session, error } = files
   if (view === "ready") return children
+  if (error) return <ErrorState error={error} onRetry={files.restart} />
   const seconds = session?.idleTimeoutSeconds ?? 60
   const idle = seconds % 60 === 0 ? plural(seconds / 60, "minute") : plural(seconds, "second")
   const slow = (session?.startingSeconds ?? 0) >= SLOW_START_SECONDS
@@ -55,9 +57,7 @@ export function FilesSessionGate({
               ) : (
                 <p className="font-medium">Please wait a few seconds, your file container is spinning up…</p>
               )}
-              <p className="text-xs text-muted-foreground">
-                {error ? error.message : (session?.message ?? "requesting")}
-              </p>
+              <p className="text-xs text-muted-foreground">{session?.message ?? "requesting"}</p>
             </>
           ) : (
             <>

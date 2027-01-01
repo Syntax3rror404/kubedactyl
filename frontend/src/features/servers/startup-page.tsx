@@ -4,8 +4,9 @@ import { useOutletContext } from "react-router"
 import { toast } from "sonner"
 
 import { FormField, SelectField } from "@/base/components/fields"
+import { UnsavedGuard } from "@/base/components/unsaved-guard"
 import { useAuth } from "@/base/hooks/use-auth"
-import { useDraft } from "@/base/hooks/use-draft"
+import { useStoredDraft } from "@/base/hooks/use-draft"
 import { failed } from "@/base/lib/queries"
 import { fieldErrors } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
@@ -13,13 +14,21 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { FieldGroup } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
+import { ServerDraftWarning } from "@/features/servers/components/server-draft-warning"
 import { StartupCommandField } from "@/features/servers/components/startup-command-field"
 import { StartupPreview } from "@/features/servers/components/startup-preview"
 import { VariableField } from "@/features/servers/components/variable-field"
 import { defaultEnvironment, imageOptions, startupCommandOf } from "@/features/servers/lib/startup"
 import type { ServerContext } from "@/features/servers/server-layout"
 import { useUpdateServer } from "@/lib/queries"
-import type { UpdateServerRequest } from "@/lib/types"
+import type { GameServer, UpdateServerRequest } from "@/lib/types"
+
+const startupDraft = (spec: GameServer["spec"]) => ({
+  startup: spec.startup ?? "",
+  startupName: spec.startupName ?? "",
+  image: spec.image,
+  env: spec.environment ?? ({} as Record<string, string>),
+})
 
 /** /servers/:server/startup: startup command preview, docker image and the egg variables. */
 export function StartupPage() {
@@ -27,16 +36,12 @@ export function StartupPage() {
   const name = server.metadata.name
   const { isAdmin } = useAuth()
   const spec = server.spec
-  const initial = useMemo(
-    () => ({
-      startup: spec.startup ?? "",
-      startupName: spec.startupName ?? "",
-      image: spec.image,
-      env: spec.environment ?? ({} as Record<string, string>),
-    }),
-    [spec],
-  )
-  const { draft, set, patch, dirty } = useDraft(initial)
+  const initial = useMemo(() => startupDraft(spec), [spec])
+  const save = useUpdateServer(name, {
+    onSuccess: () => toast.success("Startup settings saved", { description: "Changes apply on the next start." }),
+    onError: failed("save the startup settings"),
+  })
+  const { draft, set, patch, dirty, stale, accept, reset } = useStoredDraft(initial, save.isPending)
   const { startup, startupName, image, env } = draft
 
   const knownImage = egg?.spec.dockerImages.some((i) => i.image === image)
@@ -52,14 +57,12 @@ export function StartupPage() {
 
   const changes = (): UpdateServerRequest =>
     isAdmin ? { startup, startupName, image, environment: env } : { startupName, image, environment: onlyEditable(env) }
-  const save = useUpdateServer(name, {
-    onSuccess: () => toast.success("Startup settings saved", { description: "Changes apply on the next start." }),
-    onError: failed("save the startup settings"),
-  })
   const errors = fieldErrors(save.error)
 
   return (
     <div className="grid gap-6">
+      <UnsavedGuard when={dirty} />
+      {stale && <ServerDraftWarning onDiscard={reset} />}
       <Card>
         <CardHeader>
           <CardTitle>Startup command</CardTitle>
@@ -160,8 +163,13 @@ export function StartupPage() {
         <Button
           size="lg"
           className="shadow-lg"
-          disabled={!dirty || save.isPending}
-          onClick={() => save.mutate(changes())}
+          disabled={!dirty || stale || save.isPending}
+          onClick={() =>
+            save.mutate(
+              { ...changes(), generation: server.metadata.generation },
+              { onSuccess: (gs) => accept(startupDraft(gs.spec)) },
+            )
+          }
         >
           {save.isPending ? <Spinner /> : <SaveIcon />}
           Save startup settings

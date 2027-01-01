@@ -24,7 +24,7 @@ export function useDesktopDrop(enabled: boolean, onDrop: (files: File[]) => void
       e.preventDefault()
       setDropping(false)
       const files = [...e.dataTransfer.files]
-      if (files.length) onDrop(files)
+      if (enabled && files.length) onDrop(files)
     },
   }
   return { dropping, handlers }

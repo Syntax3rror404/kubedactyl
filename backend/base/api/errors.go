@@ -9,6 +9,7 @@ import (
 
 	"app/base/kube"
 	"app/base/selfupgrade"
+	"app/base/settings"
 	"app/base/speedtest"
 	"app/base/users"
 	"app/base/validation"
@@ -112,6 +113,7 @@ var domainErrors = []struct {
 	{kube.ErrUserLimit, http.StatusTooManyRequests},
 	{kube.ErrBusy, http.StatusServiceUnavailable},
 	{selfupgrade.ErrRunning, http.StatusConflict},
+	{settings.ErrChanged, http.StatusConflict},
 	{speedtest.ErrRunning, http.StatusConflict},
 	{users.ErrLastAdmin, http.StatusConflict},
 	{users.ErrOwnAccount, http.StatusConflict},

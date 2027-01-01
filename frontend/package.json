@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "e2e": "node e2e/smoke.mjs",
+    "e2e:local": "node e2e/regressions.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "gen:api": "swagger-typescript-api generate --path ../backend/docs/swagger.json --output src/lib --name api.gen.ts --no-client --enum-style=union --sort-types --silent"

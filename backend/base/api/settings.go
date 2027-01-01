@@ -10,6 +10,7 @@ import (
 	"app/api/v1alpha1"
 	"app/app"
 	"app/base/kube"
+	"app/base/settings"
 )
 
 // RequestRates are the requests per second of the signed-in user and, for administrators, the
@@ -51,6 +52,8 @@ func (a *API) getRequestRates(w http.ResponseWriter, r *http.Request) {
 // sent. Users get only the fields the web UI shows them, the others are empty.
 type SettingsView struct {
 	v1alpha1.PanelSettingsSpec
+	// ResourceVersion identifies the settings shown to the administrator. Empty before the first save.
+	ResourceVersion string `json:"resourceVersion"`
 	// OIDCClientSecretSet tells administrators whether a client secret is stored (always false for users).
 	OIDCClientSecretSet bool `json:"oidcClientSecretSet"`
 	// SecretsSet names the app's secrets that are stored (administrators only).
@@ -61,6 +64,8 @@ type SettingsView struct {
 // secrets.
 type UpdateSettingsRequest struct {
 	v1alpha1.PanelSettingsSpec
+	// ResourceVersion from GET /settings. Send it to reject changes based on an outdated form.
+	ResourceVersion *string `json:"resourceVersion,omitempty"`
 	// OIDCClientSecret replaces the stored client secret (empty removes it); omitted keeps it.
 	OIDCClientSecret *string `json:"oidcClientSecret,omitempty" extensions:"x-nullable"`
 	// Secrets replaces the app's secrets named here (empty removes one); those left out keep theirs.
@@ -78,7 +83,8 @@ func (a *API) currentSettings(w http.ResponseWriter, r *http.Request) (v1alpha1.
 
 // sendSettings answers with the settings and, for administrators (only they edit them), which secrets are
 // stored; users get settings.Store.ForUsers.
-func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, spec v1alpha1.PanelSettingsSpec) {
+func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, saved settings.Snapshot) {
+	spec := saved.Spec
 	if !PrincipalOf(r).Admin() {
 		JSON(w, http.StatusOK, SettingsView{PanelSettingsSpec: a.Settings.ForUsers(spec)})
 		return
@@ -93,7 +99,10 @@ func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, spec v1alpha1
 		a.Fail(w, r, err)
 		return
 	}
-	JSON(w, http.StatusOK, SettingsView{PanelSettingsSpec: spec, OIDCClientSecretSet: secret != "", SecretsSet: set})
+	JSON(w, http.StatusOK, SettingsView{
+		PanelSettingsSpec: spec, ResourceVersion: saved.ResourceVersion,
+		OIDCClientSecretSet: secret != "", SecretsSet: set,
+	})
 }
 
 // getSettings godoc
@@ -107,11 +116,12 @@ func (a *API) sendSettings(w http.ResponseWriter, r *http.Request, spec v1alpha1
 //	@Security		BearerAuth
 //	@Router			/settings [get]
 func (a *API) getSettings(w http.ResponseWriter, r *http.Request) {
-	spec, ok := a.currentSettings(w, r)
-	if !ok {
+	saved, err := a.Settings.CurrentSnapshot(r.Context())
+	if err != nil {
+		a.Fail(w, r, err)
 		return
 	}
-	a.sendSettings(w, r, spec)
+	a.sendSettings(w, r, saved)
 }
 
 // updateSettings godoc
@@ -124,6 +134,7 @@ func (a *API) getSettings(w http.ResponseWriter, r *http.Request) {
 //	@Produce		json
 //	@Param			body	body		UpdateSettingsRequest	true	"Settings"
 //	@Success		200		{object}	SettingsView
+//	@Failure		409		{object}	ErrorResponse	"settings changed"
 //	@Failure		422		{object}	ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/settings [put]
@@ -136,7 +147,7 @@ func (a *API) updateSettings(w http.ResponseWriter, r *http.Request) {
 		a.Fail(w, r, err)
 		return
 	}
-	spec, err := a.Settings.Update(r.Context(), req.PanelSettingsSpec)
+	saved, err := a.Settings.Save(r.Context(), req.PanelSettingsSpec, req.ResourceVersion)
 	if err == nil && req.OIDCClientSecret != nil {
 		err = a.Settings.UpdateOIDCClientSecret(r.Context(), strings.TrimSpace(*req.OIDCClientSecret))
 	}
@@ -149,7 +160,7 @@ func (a *API) updateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	a.Audit(r, "panel settings updated", "oidcClientSecret", req.OIDCClientSecret != nil,
 		"secrets", slices.Sorted(maps.Keys(req.Secrets)))
-	a.sendSettings(w, r, spec)
+	a.sendSettings(w, r, saved)
 }
 
 // LegalTexts are the imprint and privacy policy shown in the footer of every page.

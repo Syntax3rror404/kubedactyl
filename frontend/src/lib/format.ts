@@ -68,7 +68,7 @@ export function phaseOf(gs?: GameServer): Phase {
 export function isMigrating(gs: GameServer): boolean {
   const { storageClass } = gs.spec
   const current = gs.status?.storageClass
-  return !!storageClass && !!current && storageClass !== current
+  return gs.status?.migration?.step === "Switching" || (!!storageClass && !!current && storageClass !== current)
 }
 
 /** What the user may do on a server: everything (owner, admin), or what the owner shared with a subuser. */

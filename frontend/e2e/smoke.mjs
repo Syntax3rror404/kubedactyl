@@ -4,25 +4,14 @@
 //   E2E_USER=… E2E_PASSWORD=… E2E_SERVER=<name> npm run e2e    # additionally: start, command, file ops, stop
 //
 // Uses an installed Chromium based browser (BROWSER=/path/to/binary); on macOS Chrome or Edge is found automatically.
-import { existsSync } from "node:fs"
-import puppeteer from "puppeteer-core"
+import { launchBrowser } from "./browser.mjs"
 
 const base = process.env.E2E_URL ?? "http://localhost:8080"
 const username = process.env.E2E_USER
 const password = process.env.E2E_PASSWORD
 if (!username || !password) throw new Error("set E2E_USER and E2E_PASSWORD")
 const server = process.env.E2E_SERVER
-const browserPath =
-  process.env.BROWSER ??
-  [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    "/usr/bin/chromium",
-    "/usr/bin/google-chrome",
-  ].find(existsSync)
-if (!browserPath) throw new Error("no browser found, set BROWSER")
-
-const browser = await puppeteer.launch({ executablePath: browserPath, headless: true })
+const browser = await launchBrowser()
 const page = await browser.newPage()
 await page.setViewport({ width: 1440, height: 1000 })
 const errors = []

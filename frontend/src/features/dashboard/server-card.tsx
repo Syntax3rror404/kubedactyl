@@ -1,4 +1,6 @@
+import { memo, useRef } from "react"
 import { CpuIcon, HardDriveIcon, MemoryStickIcon, UserIcon } from "lucide-react"
+import { useInView } from "motion/react"
 import { useNavigate } from "react-router"
 
 import { CopyButton } from "@/base/components/copy-button"
@@ -6,7 +8,6 @@ import { GlowCard } from "@/base/components/glow-card"
 import { UsageRow } from "@/base/components/usage-bar"
 import { useAuth } from "@/base/hooks/use-auth"
 import { formatBytes } from "@/base/lib/format"
-import { useSettings } from "@/base/lib/queries"
 import { EggIcon } from "@/components/common/egg-icon"
 import { RemovingBadge, StatusBadge, SuspendedBadge } from "@/components/common/status-badge"
 import { PowerControls } from "@/features/servers/components/power-controls"
@@ -25,16 +26,27 @@ import { useServerStats } from "@/lib/queries"
 import type { Egg, GameServer } from "@/lib/types"
 
 /** Dashboard card of a server with live usage and power buttons (glowing border on hover). */
-export function ServerCard({ server, egg }: { server: GameServer; egg?: Egg }) {
+export const ServerCard = memo(function ServerCard({
+  server,
+  egg,
+  domain,
+}: {
+  server: GameServer
+  egg?: Egg
+  domain?: string
+}) {
+  const card = useRef<HTMLDivElement>(null)
+  // Start loading a row before it scrolls into view. Farther cards do not poll.
+  const nearby = useInView(card, { margin: "300px 0px" })
   const navigate = useNavigate()
   const phase = phaseOf(server)
   const active = activePhases.includes(phase)
   // Asked every 10 s (the panel keeps the values that long). CPU and memory only while the game runs; the disk falls
   // back to the last measured size.
-  const stats = useServerStats(server.metadata.name, active, 10_000)
+  const stats = useServerStats(server.metadata.name, active && nearby, 10_000)
   const usage = active ? stats.data : undefined
   const disk = usage?.diskBytes ?? server.status?.diskUsedBytes
-  const address = serverAddress(server, useSettings().data?.externalDomain)
+  const address = serverAddress(server, domain)
   const r = server.spec.resources
   const suspended = !!server.spec.suspended
   const { isAdmin } = useAuth()
@@ -43,6 +55,7 @@ export function ServerCard({ server, egg }: { server: GameServer; egg?: Egg }) {
 
   return (
     <div
+      ref={card}
       role="link"
       tabIndex={0}
       onClick={open}
@@ -120,4 +133,4 @@ export function ServerCard({ server, egg }: { server: GameServer; egg?: Egg }) {
       </GlowCard>
     </div>
   )
-}
+})

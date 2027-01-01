@@ -43,6 +43,7 @@ KUBE_CONTEXT := my-cluster
 | `make check-generated` | Regenerates CRDs, deepcopy, Swagger and API types and fails if they were out of date (part of `make test`) |
 | `make ui-update` | re-install all library components from their registries (see below) |
 | `make uninstall` | delete everything the panel created in the cluster (see [Cleanup](installation.md#cleanup)) |
+| `cd frontend && npm run e2e:local` | offline component tests with an installed Chromium browser and simulated responses |
 | `cd frontend && npm run e2e` | browser smoke test against the running panel (all pages, both themes) |
 | `cd frontend && npm run format` | format the frontend with Prettier (`npm run format:check` only checks) |
 
@@ -298,6 +299,12 @@ and repeated explanations. Existing code follows this style when it is changed a
 API reference: **http://localhost:5173/api-docs** (Scalar, reads `/api/openapi.json`; also linked at the bottom of the
 sidebar; administrators can turn it off in *Settings → Security*; `/api/openapi.json` then answers 404, the API keeps
 working). Request bodies are strict JSON: a field the endpoint does not know is refused with 400 ("unknown field").
+
+To protect edits, send the `resourceVersion` from `GET /api/settings` with `PUT /api/settings`, including the empty
+string before the first save. For server changes, pass `metadata.generation` as `generation` when patching a server.
+The schedules endpoint returns `generation` alongside `items` for the next update. These fields are optional for
+existing callers. HTTP 409 means the editor must read the latest values before trying again.
+
 Websocket `/api/servers/{name}/ws` uses JSON events: `{"event":"console output","args":["…"]}`,
 send `{"event":"send command","args":["say hi"]}` or `{"event":"set state","args":["restart"]}`.
 

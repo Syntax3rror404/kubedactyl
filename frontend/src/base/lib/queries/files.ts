@@ -14,45 +14,39 @@ type FilesView = "ready" | "starting" | "stopped"
  * it again.
  */
 export function useFilesSession(path: string) {
-  // Ready once during this visit: tells "not started yet" from "stopped after inactivity".
-  const [wasReady, setWasReady] = useState(false)
+  const [visit, setVisit] = useState(0)
   const qc = useQueryClient()
-  const track = (s: FilesSession) => {
-    if (s.ready) setWasReady(true)
-    // The light on the Files tab follows at once (see useFilesPodState).
-    qc.setQueryData(baseKeys.filesPodState(path), s)
-    return s
-  }
-  const open = useQuery({
-    queryKey: baseKeys.filesOpen(path),
-    queryFn: () => baseApi.files.openSession(path).then(track),
-    staleTime: Infinity,
-    gcTime: 0,
-  })
-  // Polling the state is no activity, so an open tab does not keep the container alive. Until it was ready once,
-  // the poll keeps asking for it: the start can take over a minute and a pod that vanished meanwhile comes back.
+  const queryKey = baseKeys.filesSession(path, visit)
+  // Opening counts as file activity. Once ready, only observe the container until an explicit restart.
   const state = useQuery({
-    queryKey: baseKeys.filesSession(path),
-    queryFn: () => (wasReady ? baseApi.files.getSession(path) : baseApi.files.openSession(path)).then(track),
-    enabled: open.isSuccess,
-    // Ready: every 5 s, so the countdown of the file page follows file operations quickly.
-    refetchInterval: (q) => (q.state.data?.ready ? 5_000 : 1_500),
+    queryKey,
+    queryFn: async () => {
+      const wasReady = qc.getQueryData<{ opened: boolean }>(queryKey)?.opened ?? false
+      const session = await (wasReady ? baseApi.files.getSession(path) : baseApi.files.openSession(path))
+      qc.setQueryData(baseKeys.filesPodState(path), session)
+      return { session, opened: wasReady || session.ready }
+    },
+    gcTime: 0,
+    refetchInterval: (q) => {
+      if (q.state.error && !q.state.data?.opened) return false
+      return q.state.data?.opened ? 5_000 : 1_500
+    },
   })
-  const session = state.data ?? open.data
-  const view: FilesView = session?.ready ? "ready" : wasReady && session?.state !== "Starting" ? "stopped" : "starting"
+  const session: FilesSession | undefined = state.data?.session
+  const view: FilesView = session?.ready
+    ? "ready"
+    : state.data?.opened && session?.state !== "Starting"
+      ? "stopped"
+      : "starting"
 
   return {
     path,
     session,
-    // When the session answer arrived (its stopsInSeconds count from then).
-    updatedAt: state.data ? state.dataUpdatedAt : open.dataUpdatedAt,
+    updatedAt: state.dataUpdatedAt,
     view,
     ready: view === "ready",
-    error: open.error ?? state.error,
-    restart: () => {
-      setWasReady(false)
-      void open.refetch().then(() => state.refetch())
-    },
+    error: state.error,
+    restart: () => setVisit((v) => v + 1),
   }
 }
 

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react"
 import type { UseQueryResult } from "@tanstack/react-query"
-import { CircleAlertIcon, RefreshCwIcon } from "lucide-react"
+import { CircleAlertIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react"
 
+import { Callout } from "@/base/components/callout"
+import { formatDateTime } from "@/base/lib/format"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -19,7 +21,8 @@ export function QueryState<T>({
   isEmpty = (data) => Array.isArray(data) && data.length === 0,
   children,
 }: {
-  query: Pick<UseQueryResult<T>, "data" | "error" | "refetch">
+  query: Pick<UseQueryResult<T>, "data" | "error" | "refetch"> &
+    Partial<Pick<UseQueryResult<T>, "dataUpdatedAt" | "isFetching">>
   skeleton?: ReactNode
   empty?: ReactNode
   isEmpty?: (data: T) => boolean
@@ -28,8 +31,34 @@ export function QueryState<T>({
   if (query.data === undefined) {
     return query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : skeleton
   }
-  if (empty !== undefined && isEmpty(query.data)) return empty
-  return children(query.data)
+  // Keep the content in the same position while warnings appear and disappear, preserving open editors.
+  return (
+    <>
+      {query.error && (
+        <Callout
+          tone="warning"
+          icon={<TriangleAlertIcon />}
+          title="Refresh failed"
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCwIcon />
+              Retry
+            </Button>
+          }
+        >
+          Showing the last result{query.dataUpdatedAt ? " from " + formatDateTime(query.dataUpdatedAt) : ""}.{" "}
+          {query.error.message}
+        </Callout>
+      )}
+      {empty !== undefined && isEmpty(query.data) ? empty : children(query.data)}
+    </>
+  )
 }
 
 /** A request that failed, with its message and a retry button. */
@@ -42,7 +71,7 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
         <p className="text-sm text-muted-foreground">{error.message}</p>
       </div>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           <RefreshCwIcon />
           Try again
         </Button>

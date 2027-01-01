@@ -61,6 +61,7 @@ export const useUpdateSettings = (cb?: MutationCallbacks<PanelSettings, UpdateSe
   useApiMutation(
     baseApi.settings.update,
     (qc, saved) => {
+      void qc.cancelQueries({ queryKey: baseKeys.settings, exact: true })
       qc.setQueryData(baseKeys.settings, saved)
       refresh(qc, baseKeys.legal, baseKeys.branding, baseKeys.oidcSignIn, ...settingsDependents)
     },

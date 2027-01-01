@@ -9,9 +9,14 @@ import (
 	"app/api/v1alpha1"
 )
 
-// Migrating tells whether the server files are moving to a volume of another storage class: the
-// spec names another class than the bound volume has.
+// Migrating keeps the server locked until the replacement claim has actually bound.
 func Migrating(gs *v1alpha1.GameServer) bool {
+	m := gs.Status.Migration
+	return NeedsMigration(gs) || (m != nil && m.Step == v1alpha1.MigrationSwitching)
+}
+
+// NeedsMigration reports whether the desired and current storage classes differ.
+func NeedsMigration(gs *v1alpha1.GameServer) bool {
 	return gs.Status.StorageClass != "" && gs.Spec.StorageClass != "" && gs.Spec.StorageClass != gs.Status.StorageClass
 }
 

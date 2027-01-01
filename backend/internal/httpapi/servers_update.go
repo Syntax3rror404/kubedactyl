@@ -22,6 +22,8 @@ import (
 // UpdateServerRequest changes a game server; omitted fields stay unchanged.
 // Runtime changes (image, startup, variables, memory, CPU) apply on the next start.
 type UpdateServerRequest struct {
+	// Generation of the server spec the form was based on. Status updates do not change it.
+	Generation  *int64  `json:"generation,omitempty"`
 	DisplayName *string `json:"displayName,omitempty"`
 	Image       *string `json:"image,omitempty"`
 	Startup     *string `json:"startup,omitempty"`
@@ -60,6 +62,17 @@ func (req UpdateServerRequest) Validate() error {
 	return errs.OrNil()
 }
 
+// An editor may be open for several polls. Only a spec change invalidates the version it reviewed.
+func (a *API) checkGeneration(
+	w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer, expected *int64,
+) bool {
+	if expected == nil || *expected == gs.Generation {
+		return true
+	}
+	a.Fail(w, r, api.Conflict(errors.New("the server configuration changed, review it before saving")))
+	return false
+}
+
 // updateServer godoc
 //
 //	@Summary		Update a game server
@@ -70,12 +83,16 @@ func (req UpdateServerRequest) Validate() error {
 //	@Param			server	path		string				true	"Server name"
 //	@Param			body	body		UpdateServerRequest	true	"Changes"
 //	@Success		200		{object}	v1alpha1.GameServer
+//	@Failure		409		{object}	api.ErrorResponse	"server changed"
 //	@Failure		422		{object}	api.ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/servers/{server} [patch]
 func (a *API) updateServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req UpdateServerRequest
 	if !a.Decode(w, r, &req) {
+		return
+	}
+	if !a.checkGeneration(w, r, gs, req.Generation) {
 		return
 	}
 	e, ok := a.loadEgg(w, r, gs.Spec.EggRef)
@@ -89,7 +106,7 @@ func (a *API) updateServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.
 			return
 		}
 	}
-	patch := client.MergeFrom(gs.DeepCopy())
+	patch := client.MergeFromWithOptions(gs.DeepCopy(), client.MergeFromWithOptimisticLock{})
 	if err := a.applyServerUpdate(r.Context(), &req, gs, e); err != nil {
 		a.Fail(w, r, err)
 		return

@@ -3,6 +3,8 @@ package serverctl
 import (
 	"context"
 
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	"app/api/v1alpha1"
 	"app/internal/gameserver"
 )
@@ -29,7 +31,7 @@ func (o *Ops) Migrate(ctx context.Context, gs *v1alpha1.GameServer, storageClass
 		if start {
 			gs.Spec.State = v1alpha1.PowerRunning
 		}
-	})
+	}, client.MergeFromWithOptimisticLock{})
 }
 
 // CancelMigration names the storage class of the current volume again, which ends a migration
@@ -43,5 +45,5 @@ func (o *Ops) CancelMigration(ctx context.Context, gs *v1alpha1.GameServer) erro
 	}
 	return o.save(ctx, gs, func() {
 		gs.Spec.StorageClass, gs.Spec.State = gs.Status.StorageClass, v1alpha1.PowerStopped
-	})
+	}, client.MergeFromWithOptimisticLock{})
 }

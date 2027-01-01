@@ -40,10 +40,6 @@ var (
 	ErrSwitching        = errors.New("the files are copied already, the migration finishes in a moment")
 )
 
-// busyJobs are the file jobs that read or write the whole volume: a transfer or a storage
-// migration waits until they have finished.
-var busyJobs = []string{files.JobPull, files.JobBackup, files.JobRestore, files.JobCompress, files.JobDecompress}
-
 // Signals are the power actions.
 var Signals = []string{"start", "stop", "restart", "kill"}
 
@@ -63,8 +59,10 @@ type Ops struct {
 }
 
 // save applies change to the server, stores it and asks the controller for an immediate reconcile.
-func (o *Ops) save(ctx context.Context, gs *v1alpha1.GameServer, change func()) error {
-	patch := client.MergeFrom(gs.DeepCopy())
+func (o *Ops) save(
+	ctx context.Context, gs *v1alpha1.GameServer, change func(), opts ...client.MergeFromOption,
+) error {
+	patch := client.MergeFromWithOptions(gs.DeepCopy(), opts...)
 	change()
 	if err := o.Client.Patch(ctx, gs, patch); err != nil {
 		return err
@@ -187,9 +185,9 @@ func Locked(gs *v1alpha1.GameServer) error {
 	return nil
 }
 
-// filesBusy reports whether a file job of busyJobs runs for the server.
+// filesBusy reports whether a file job runs for the server.
 func (o *Ops) filesBusy(gs *v1alpha1.GameServer) bool {
-	return o.Files != nil && o.Files.Busy(files.RefOf(gs), busyJobs...)
+	return o.Files != nil && o.Files.Busy(files.RefOf(gs))
 }
 
 // Stopped fails with ErrRunning unless the server is stopped and not installing, e.g. before

@@ -13,7 +13,7 @@ import (
 
 // Errors of jobs.
 var (
-	ErrBusy      = errors.New("a backup or restore of this server is already running")
+	ErrBusy      = errors.New("another file job is already running on this server")
 	ErrRestoring = errors.New("a backup is being restored, wait until it has finished")
 )
 
@@ -79,7 +79,7 @@ func (s *Service) Jobs(ref Ref) []Job {
 	return out
 }
 
-// Busy reports whether a job of one of the kinds is running for the server.
+// Busy reports whether a job of one of the kinds (any kind by default) is running.
 func (s *Service) Busy(ref Ref, kinds ...string) bool {
 	s.jobs.mu.Lock()
 	defer s.jobs.mu.Unlock()
@@ -88,23 +88,27 @@ func (s *Service) Busy(ref Ref, kinds ...string) bool {
 
 func (s *Service) busyLocked(ref Ref, kinds ...string) bool {
 	for _, j := range s.jobs.jobs[ref] {
-		if j.State == JobRunning && slices.Contains(kinds, j.Kind) {
+		if j.State == JobRunning && (len(kinds) == 0 || slices.Contains(kinds, j.Kind)) {
 			return true
 		}
 	}
 	return false
 }
 
-// Start runs fn in the background. Backups and restores exclude each other per server. The
+// Start runs fn in the background. Restores exclude all other jobs on the same server. The
 // files pod is started first and kept alive while the job runs.
 func (s *Service) Start(ref Ref, kind, label string, fn Task) (Job, error) {
 	j, err := s.add(ref, kind, label)
 	if err != nil {
 		return Job{}, err
 	}
+	// Cancel can already see j. Take the response snapshot before the worker starts.
+	s.jobs.mu.Lock()
+	started := *j
+	s.jobs.mu.Unlock()
 	// The job outlives the request that started it; its error is stored in the job.
 	go func() { _ = s.run(context.Background(), ref, j, fn) }()
-	return *j, nil
+	return started, nil
 }
 
 // Run is Start that waits for the job (used by schedules).
@@ -120,7 +124,10 @@ func (s *Service) Run(ctx context.Context, ref Ref, kind, label string, fn Task)
 func (s *Service) add(ref Ref, kind, label string) (*Job, error) {
 	s.jobs.mu.Lock()
 	defer s.jobs.mu.Unlock()
-	if (kind == JobBackup || kind == JobRestore) && s.busyLocked(ref, JobBackup, JobRestore) {
+	if s.busyLocked(ref, JobRestore) {
+		return nil, ErrRestoring
+	}
+	if (kind == JobRestore && s.busyLocked(ref)) || (kind == JobBackup && s.busyLocked(ref, JobBackup)) {
 		return nil, ErrBusy
 	}
 	j := &Job{
@@ -157,7 +164,7 @@ func (s *Service) run(ctx context.Context, ref Ref, j *Job, fn Task) (err error)
 		if r := recover(); r != nil {
 			err = fmt.Errorf("job panicked: %v", r)
 		}
-		s.finish(j, err)
+		s.finish(ref, j, err)
 		if s.Changed != nil {
 			s.Changed(ref) // also a failed job may have changed files
 		}
@@ -196,7 +203,7 @@ func (s *Service) progress(j *Job, p Progress) {
 	j.Progress = &p
 }
 
-func (s *Service) finish(j *Job, err error) {
+func (s *Service) finish(ref Ref, j *Job, err error) {
 	s.jobs.mu.Lock()
 	defer s.jobs.mu.Unlock()
 	now := time.Now().UTC()
@@ -209,5 +216,8 @@ func (s *Service) finish(j *Job, err error) {
 		j.State, j.Error = JobFailed, err.Error()
 	default:
 		j.State = JobDone
+	}
+	if list := s.jobs.jobs[ref]; len(list) > keptJobs {
+		s.jobs.jobs[ref] = trimJobs(list)
 	}
 }

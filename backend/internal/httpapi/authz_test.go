@@ -1521,3 +1521,24 @@ func (h *harness) openConsole(token, server string) *websocket.Conn {
 	}
 	return conn
 }
+
+func TestServerSummary(t *testing.T) {
+	h := newHarness(t)
+	for _, user := range []string{"alice", "admin"} {
+		token := h.login(user)
+		code, body := h.do("GET", "/api/servers?summary=true", token, nil)
+		expect(t, user, code, 200, body)
+		if !strings.Contains(body, "alice-srv") || strings.Contains(body, "foreign-srv") ||
+			strings.Contains(body, `"environment"`) || strings.Contains(body, `"managedFields"`) {
+			t.Errorf("%s summary: %s", user, body)
+		}
+		if user == "alice" && (strings.Contains(body, "bob-srv") || strings.Contains(body, "10.0.0.5") ||
+			!strings.Contains(body, "play.example.com")) {
+			t.Errorf("summary visibility: %s", body)
+		}
+		code, full := h.do("GET", "/api/servers", token, nil)
+		if code != 200 || !strings.Contains(full, `"VIS"`) || (strings.Contains(full, `"HID"`) != (user == "admin")) {
+			t.Errorf("unexpected full list: %s", full)
+		}
+	}
+}

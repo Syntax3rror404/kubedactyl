@@ -22,6 +22,8 @@ type ScheduleView struct {
 
 // ScheduleList lists the schedules of a server.
 type ScheduleList struct {
+	// Generation of the server spec the list came from.
+	Generation int64 `json:"generation"`
 	// TimeZone the cron expressions are evaluated in.
 	TimeZone string         `json:"timeZone" example:"Europe/Berlin"`
 	Items    []ScheduleView `json:"items"`
@@ -29,12 +31,14 @@ type ScheduleList struct {
 
 // UpdateSchedulesRequest replaces all schedules of a server.
 type UpdateSchedulesRequest struct {
-	Items []v1alpha1.Schedule `json:"items"`
+	// Send the generation of the list to reject concurrent edits.
+	Generation *int64              `json:"generation,omitempty"`
+	Items      []v1alpha1.Schedule `json:"items"`
 }
 
 func (a *API) scheduleList(gs *v1alpha1.GameServer) ScheduleList {
 	now := time.Now().In(a.Schedules.Location)
-	out := ScheduleList{TimeZone: a.Schedules.Location.String(), Items: []ScheduleView{}}
+	out := ScheduleList{Generation: gs.Generation, TimeZone: a.Schedules.Location.String(), Items: []ScheduleView{}}
 	for _, s := range gs.Spec.Schedules {
 		v := ScheduleView{Schedule: s, Running: a.Schedules.Running(gs, s.Name)}
 		if next := schedule.Next(s.Cron, now); s.Enabled && !next.IsZero() {
@@ -75,12 +79,13 @@ func (a *API) listSchedules(w http.ResponseWriter, _ *http.Request, gs *v1alpha1
 //	@Param			server	path		string					true	"Server name"
 //	@Param			body	body		UpdateSchedulesRequest	true	"Schedules"
 //	@Success		200		{object}	ScheduleList
+//	@Failure		409		{object}	api.ErrorResponse	"server changed"
 //	@Failure		422		{object}	api.ErrorResponse
 //	@Security		BearerAuth
 //	@Router			/servers/{server}/schedules [put]
 func (a *API) updateSchedules(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
 	var req UpdateSchedulesRequest
-	if !a.Decode(w, r, &req) {
+	if !a.Decode(w, r, &req) || !a.checkGeneration(w, r, gs, req.Generation) {
 		return
 	}
 	list, err := schedule.Validate(req.Items)
@@ -88,7 +93,7 @@ func (a *API) updateSchedules(w http.ResponseWriter, r *http.Request, gs *v1alph
 		a.Fail(w, r, err)
 		return
 	}
-	patch := client.MergeFrom(gs.DeepCopy())
+	patch := client.MergeFromWithOptions(gs.DeepCopy(), client.MergeFromWithOptimisticLock{})
 	gs.Spec.Schedules = list
 	if err := a.Client.Patch(r.Context(), gs, patch); err != nil {
 		a.Fail(w, r, err)

@@ -21,3 +21,32 @@ export function useDraft<T extends object>(initial: T) {
   const dirty = canonical(draft) !== saved
   return { draft, set, patch, setDraft, dirty, reset: () => setDraft(initial) }
 }
+
+/**
+ * A form backed by a query. Clean forms follow the latest result, a dirty form keeps the version it started on.
+ * Pass accept to the individual mutation's success handler so it captures the submitted draft. Fields changed
+ * while saving stay in the form, the others take their confirmed values (including defaults and cleared secrets).
+ */
+export function useStoredDraft<T extends object>(initial: T, saving: boolean) {
+  const [base, setBase] = useState(initial)
+  const form = useDraft(base)
+  const changed = useMemo(() => base !== initial && canonical(base) !== canonical(initial), [base, initial])
+  const reset = () => {
+    setBase(initial)
+    form.setDraft(initial)
+  }
+  if (changed && !form.dirty && !saving) reset()
+
+  const accept = (saved: T) => {
+    setBase(saved)
+    form.setDraft((current) => {
+      if (current === form.draft) return saved
+      const next = { ...saved }
+      for (const key of Object.keys(current) as (keyof T)[]) {
+        if (current[key] !== form.draft[key]) next[key] = current[key]
+      }
+      return next
+    })
+  }
+  return { ...form, base, stale: changed && form.dirty && !saving, reset, accept }
+}

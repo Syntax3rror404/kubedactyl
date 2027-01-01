@@ -1340,6 +1340,14 @@ const docTemplate = `{
                     "Servers"
                 ],
                 "summary": "List game servers",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Compact list for navigation and the dashboard",
+                        "name": "summary",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1497,6 +1505,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/v1alpha1.GameServer"
+                        }
+                    },
+                    "409": {
+                        "description": "server changed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
                     "422": {
@@ -2606,6 +2620,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/httpapi.ScheduleList"
                         }
                     },
+                    "409": {
+                        "description": "server changed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -2879,6 +2899,12 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/api.SettingsView"
+                        }
+                    },
+                    "409": {
+                        "description": "settings changed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
                     "422": {
@@ -3893,7 +3919,8 @@ const docTemplate = `{
         "api.SettingsView": {
             "type": "object",
             "required": [
-                "oidcClientSecretSet"
+                "oidcClientSecretSet",
+                "resourceVersion"
             ],
             "properties": {
                 "allowClusterIP": {
@@ -3980,6 +4007,10 @@ const docTemplate = `{
                 },
                 "privacyPolicy": {
                     "description": "+optional\n+kubebuilder:validation:MaxLength=20000",
+                    "type": "string"
+                },
+                "resourceVersion": {
+                    "description": "ResourceVersion identifies the settings shown to the administrator. Empty before the first save.",
                     "type": "string"
                 },
                 "secretsSet": {
@@ -4217,6 +4248,10 @@ const docTemplate = `{
                 },
                 "privacyPolicy": {
                     "description": "+optional\n+kubebuilder:validation:MaxLength=20000",
+                    "type": "string"
+                },
+                "resourceVersion": {
+                    "description": "ResourceVersion from GET /settings. Send it to reject changes based on an outdated form.",
                     "type": "string"
                 },
                 "secrets": {
@@ -5984,10 +6019,15 @@ const docTemplate = `{
         "httpapi.ScheduleList": {
             "type": "object",
             "required": [
+                "generation",
                 "items",
                 "timeZone"
             ],
             "properties": {
+                "generation": {
+                    "description": "Generation of the server spec the list came from.",
+                    "type": "integer"
+                },
                 "items": {
                     "type": "array",
                     "items": {
@@ -6159,6 +6199,10 @@ const docTemplate = `{
                 "items"
             ],
             "properties": {
+                "generation": {
+                    "description": "Send the generation of the list to reject concurrent edits.",
+                    "type": "integer"
+                },
                 "items": {
                     "type": "array",
                     "items": {
@@ -6199,6 +6243,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/v1alpha1.TrafficPolicy"
                         }
                     ]
+                },
+                "generation": {
+                    "description": "Generation of the server spec the form was based on. Status updates do not change it.",
+                    "type": "integer"
                 },
                 "image": {
                     "type": "string"

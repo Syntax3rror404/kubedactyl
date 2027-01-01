@@ -3,8 +3,9 @@ import { SaveIcon } from "lucide-react"
 import { useOutletContext } from "react-router"
 import { toast } from "sonner"
 
+import { UnsavedGuard } from "@/base/components/unsaved-guard"
 import { useAuth } from "@/base/hooks/use-auth"
-import { useDraft } from "@/base/hooks/use-draft"
+import { useStoredDraft } from "@/base/hooks/use-draft"
 import { failed, useSettings } from "@/base/lib/queries"
 import { fieldErrors } from "@/base/lib/validation"
 import { Button } from "@/components/ui/button"
@@ -14,6 +15,7 @@ import { GeneralCard } from "@/features/servers/components/general-card"
 import { KubernetesCard } from "@/features/servers/components/kubernetes-card"
 import { NetworkCard } from "@/features/servers/components/network-card"
 import { ResourcesCard, ResourceSummary } from "@/features/servers/components/resources-card"
+import { ServerDraftWarning } from "@/features/servers/components/server-draft-warning"
 import { SharingCard } from "@/features/servers/components/sharing-card"
 import { settingsChanges, settingsDraft } from "@/features/servers/lib/settings-draft"
 import type { ServerContext } from "@/features/servers/server-layout"
@@ -28,7 +30,6 @@ export function SettingsPage() {
   const { isAdmin } = useAuth()
   const settings = useSettings()
   const saved = useMemo(() => settingsDraft(server), [server])
-  const { draft, patch: onChange, dirty } = useDraft(saved)
   const save = useUpdateServer(server.metadata.name, {
     onSuccess: () => {
       toast.success("Settings saved", {
@@ -37,11 +38,14 @@ export function SettingsPage() {
     },
     onError: failed("save the settings"),
   })
+  const { draft, patch: onChange, dirty, stale, reset, accept, base } = useStoredDraft(saved, save.isPending)
   const errors = fieldErrors(save.error)
   const cards = { server, draft, onChange, errors }
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      <UnsavedGuard when={dirty} />
+      {stale && <ServerDraftWarning onDiscard={reset} />}
       <GeneralCard {...cards} isAdmin={isAdmin} />
       {isAdmin ? (
         <ResourcesCard {...cards} />
@@ -55,8 +59,13 @@ export function SettingsPage() {
       <div className="flex justify-end lg:col-span-2">
         <Button
           size="lg"
-          disabled={!dirty || save.isPending || (isAdmin && draft.ports.length === 0)}
-          onClick={() => save.mutate(settingsChanges(saved, draft, isAdmin))}
+          disabled={!dirty || stale || save.isPending || (isAdmin && draft.ports.length === 0)}
+          onClick={() =>
+            save.mutate(
+              { ...settingsChanges(base, draft, isAdmin), generation: server.metadata.generation },
+              { onSuccess: (gs) => accept(settingsDraft(gs)) },
+            )
+          }
         >
           {save.isPending ? <Spinner /> : <SaveIcon />}
           Save settings

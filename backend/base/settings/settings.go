@@ -53,18 +53,30 @@ type Store struct {
 	// from them (nil: none).
 	Changed func()
 
-	spec    memo[v1alpha1.PanelSettingsSpec] // kept by Current
-	secret  memo[string]                     // kept by OIDCClientSecret
-	secrets memo[map[string]string]          // kept by Secrets
+	spec    memo[Snapshot]          // kept by Current
+	secret  memo[string]            // kept by OIDCClientSecret
+	secrets memo[map[string]string] // kept by Secrets
+}
+
+// Snapshot pairs the form values with the version they were read from. Empty version means no settings exist yet.
+type Snapshot struct {
+	Spec            v1alpha1.PanelSettingsSpec
+	ResourceVersion string
 }
 
 // Get returns the current settings with every default filled in (also when the object does not exist yet). It
 // reads directly from the API server, so changes are visible at once.
 func (s *Store) Get(ctx context.Context) (v1alpha1.PanelSettingsSpec, error) {
+	saved, err := s.Read(ctx)
+	return saved.Spec, err
+}
+
+// Read reads one version directly from the API server for a read-modify-write operation.
+func (s *Store) Read(ctx context.Context) (Snapshot, error) {
 	obj := &v1alpha1.PanelSettings{}
 	err := s.Reader.Get(ctx, client.ObjectKey{Namespace: s.Namespace, Name: v1alpha1.SettingsName}, obj)
 	if err != nil && !apierrors.IsNotFound(err) {
-		return obj.Spec, err
+		return Snapshot{}, err
 	}
 	obj.Spec.SessionHours = cmp.Or(obj.Spec.SessionHours, DefaultSessionHours)
 	obj.Spec.APITokenMaxDays = cmp.Or(obj.Spec.APITokenMaxDays, DefaultAPITokenMaxDays)
@@ -76,7 +88,7 @@ func (s *Store) Get(ctx context.Context) (v1alpha1.PanelSettingsSpec, error) {
 	if s.App != nil {
 		s.App.Defaults(&obj.Spec)
 	}
-	return obj.Spec, nil
+	return Snapshot{Spec: obj.Spec, ResourceVersion: obj.ResourceVersion}, nil
 }
 
 // Current returns the settings like Get, but keeps them in memory until they change: for values
@@ -84,7 +96,13 @@ func (s *Store) Get(ctx context.Context) (v1alpha1.PanelSettingsSpec, error) {
 // reported by the informer (Watch) make the next call read them again; calls during that read share it.
 // The result is shared, do not change it.
 func (s *Store) Current(ctx context.Context) (v1alpha1.PanelSettingsSpec, error) {
-	return s.spec.get(ctx, s.Get)
+	saved, err := s.CurrentSnapshot(ctx)
+	return saved.Spec, err
+}
+
+// CurrentSnapshot includes the version with the same cache and invalidation as Current.
+func (s *Store) CurrentSnapshot(ctx context.Context) (Snapshot, error) {
+	return s.spec.get(ctx, s.Read)
 }
 
 // Forget drops the kept settings; the next Current reads them again.
@@ -133,22 +151,47 @@ func (s *Store) Watch(ctx context.Context, c cache.Informers) error {
 
 // Update validates the settings and stores them.
 func (s *Store) Update(ctx context.Context, spec v1alpha1.PanelSettingsSpec) (v1alpha1.PanelSettingsSpec, error) {
+	saved, err := s.Save(ctx, spec, nil)
+	return saved.Spec, err
+}
+
+// ErrChanged tells a settings editor to reload the changes made elsewhere.
+var ErrChanged = errors.New("the panel settings changed, reload them before saving")
+
+// Save checks the version the editor started from. Clients without a version still get Kubernetes conflict
+// detection between the read and write. The returned version belongs to the write itself.
+func (s *Store) Save(ctx context.Context, spec v1alpha1.PanelSettingsSpec, expected *string) (Snapshot, error) {
 	spec, err := s.Validate(ctx, spec)
 	if err != nil {
-		return spec, err
+		return Snapshot{}, err
 	}
 	obj := &v1alpha1.PanelSettings{}
-	obj.Name, obj.Namespace = v1alpha1.SettingsName, s.Namespace
-	err = kube.CreateOrPatch(ctx, s.Reader, s.Client, obj, func() error {
-		obj.Spec = spec
-		return nil
-	})
-	if err != nil {
-		return spec, err
+	key := client.ObjectKey{Namespace: s.Namespace, Name: v1alpha1.SettingsName}
+	err = s.Reader.Get(ctx, key, obj)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return Snapshot{}, err
 	}
-	s.Forget() // Current reads the saved settings next
-	s.Apply(spec)
-	return spec, nil
+	if expected != nil && obj.ResourceVersion != *expected {
+		s.Forget()
+		return Snapshot{}, ErrChanged
+	}
+	obj.Spec = spec
+	if apierrors.IsNotFound(err) {
+		obj.Name, obj.Namespace = key.Name, key.Namespace
+		err = s.Client.Create(ctx, obj)
+	} else {
+		err = s.Client.Update(ctx, obj)
+	}
+	if apierrors.IsAlreadyExists(err) || apierrors.IsConflict(err) || apierrors.IsNotFound(err) {
+		s.Forget()
+		return Snapshot{}, ErrChanged
+	}
+	if err != nil {
+		return Snapshot{}, err
+	}
+	s.Forget()
+	s.Apply(obj.Spec)
+	return Snapshot{Spec: obj.Spec, ResourceVersion: obj.ResourceVersion}, nil
 }
 
 // Apply gives the Limiter the Kubernetes API limits of the settings (the defaults where they name none) and the

@@ -5,7 +5,7 @@ import { api, serverFiles } from "@/lib/api"
 import { keys } from "@/lib/queries/keys"
 import type { CreateServerRequest, GameServer, MigrateRequest, PowerSignal, UpdateServerRequest } from "@/lib/types"
 
-/** The servers the user may see, polled every 3 s. */
+/** Server summaries for cards and navigation, polled every 3 s. Use useServer for editing. */
 export const useServers = () => useQuery({ queryKey: keys.servers, queryFn: api.servers.list, refetchInterval: 3000 })
 
 /** One server, polled every 2 s; nothing is loaded without a name. */

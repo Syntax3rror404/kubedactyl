@@ -54,7 +54,8 @@ func (a *API) forServer(h serverHandler) http.HandlerFunc {
 //	@Summary	List game servers
 //	@Tags		Servers
 //	@Produce	json
-//	@Success	200	{object}	GameServerList
+//	@Param		summary	query		bool	false	"Compact list for navigation and the dashboard"
+//	@Success	200		{object}	GameServerList
 //	@Security	BearerAuth
 //	@Router		/servers [get]
 func (a *API) listServers(w http.ResponseWriter, r *http.Request) {
@@ -71,15 +72,34 @@ func (a *API) listServers(w http.ResponseWriter, r *http.Request) {
 	list.Items = slices.DeleteFunc(list.Items, func(gs v1alpha1.GameServer) bool {
 		return accessTo(p, &gs) == accessNone
 	})
-	eggs := a.eggsByName(r.Context())
-	domain := a.externalDomain(r.Context())
-	for i := range list.Items {
-		visibleServer(p, &list.Items[i], eggs[list.Items[i].Spec.EggRef], domain)
-	}
+	a.prepareServerList(r, list.Items, r.URL.Query().Get("summary") == "true")
 	slices.SortFunc(list.Items, func(a, b v1alpha1.GameServer) int {
 		return strings.Compare(strings.ToLower(a.Spec.DisplayName), strings.ToLower(b.Spec.DisplayName))
 	})
 	api.JSON(w, http.StatusOK, GameServerList{Items: list.Items})
+}
+
+// prepareServerList applies the same visibility rules to both views. The dashboard
+// omits variables, so its frequent polls never need to fetch the egg catalog.
+func (a *API) prepareServerList(r *http.Request, items []v1alpha1.GameServer, summary bool) {
+	p := api.PrincipalOf(r)
+	var eggs map[string]*v1alpha1.Egg
+	var domain string
+	if !p.Admin() {
+		domain = a.externalDomain(r.Context())
+		if !summary && !subuser(p) {
+			eggs = a.eggsByName(r.Context())
+		}
+	}
+	for i := range items {
+		gs := &items[i]
+		if summary {
+			gs.ManagedFields, gs.Annotations = nil, nil
+			gs.Spec.Environment, gs.Spec.Startup, gs.Spec.StartupName = nil, "", ""
+			gs.Spec.Schedules, gs.Status.Schedules = nil, nil
+		}
+		visibleServer(p, gs, eggs[gs.Spec.EggRef], domain)
+	}
 }
 
 // getServer godoc
@@ -93,8 +113,15 @@ func (a *API) listServers(w http.ResponseWriter, r *http.Request) {
 //	@Security	BearerAuth
 //	@Router		/servers/{server} [get]
 func (a *API) getServer(w http.ResponseWriter, r *http.Request, gs *v1alpha1.GameServer) {
-	e, _ := a.Eggs.Get(r.Context(), gs.Spec.EggRef) // empty when it cannot be read: users then see no variables
-	api.JSON(w, http.StatusOK, visibleServer(api.PrincipalOf(r), gs, e, a.externalDomain(r.Context())))
+	p := api.PrincipalOf(r)
+	if !p.Admin() {
+		var e *v1alpha1.Egg
+		if !subuser(p) {
+			e, _ = a.Eggs.Get(r.Context(), gs.Spec.EggRef) // no egg means no visible variables
+		}
+		visibleServer(p, gs, e, a.externalDomain(r.Context()))
+	}
+	api.JSON(w, http.StatusOK, gs)
 }
 
 // externalDomain is shown to users instead of the load balancer IP (read on every poll, so from

@@ -155,6 +155,9 @@ func hideFromUser(gs *v1alpha1.GameServer, e *v1alpha1.Egg, domain string) {
 		}
 		gs.Status.Addresses = nil
 	}
+	if len(gs.Spec.Environment) == 0 {
+		return
+	}
 	viewable := map[string]bool{}
 	if e != nil {
 		for _, v := range e.Spec.Variables {

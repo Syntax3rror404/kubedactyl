@@ -332,6 +332,8 @@ export interface ApiSettingsView {
    * +kubebuilder:validation:MaxLength=20000
    */
   privacyPolicy?: string;
+  /** ResourceVersion identifies the settings shown to the administrator. Empty before the first save. */
+  resourceVersion: string;
   /**
    * SecretsSet names the app's secrets that are stored (administrators only).
    * @example ["smtpPassword"]
@@ -537,6 +539,8 @@ export interface ApiUpdateSettingsRequest {
    * +kubebuilder:validation:MaxLength=20000
    */
   privacyPolicy?: string;
+  /** ResourceVersion from GET /settings. Send it to reject changes based on an outdated form. */
+  resourceVersion?: string;
   /** Secrets replaces the app's secrets named here (empty removes one); those left out keep theirs. */
   secrets?: Record<string, string>;
   /**
@@ -1222,6 +1226,8 @@ export interface HttpapiRenameFileRequest {
 }
 
 export interface HttpapiScheduleList {
+  /** Generation of the server spec the list came from. */
+  generation: number;
   items: HttpapiScheduleView[];
   /**
    * TimeZone the cron expressions are evaluated in.
@@ -1312,6 +1318,8 @@ export interface HttpapiTransferRequest {
 }
 
 export interface HttpapiUpdateSchedulesRequest {
+  /** Send the generation of the list to reject concurrent edits. */
+  generation?: number;
   items: V1Alpha1Schedule[];
 }
 
@@ -1325,6 +1333,8 @@ export interface HttpapiUpdateServerRequest {
   environment?: Record<string, string>;
   /** ExternalTrafficPolicy of the service. Admins only. */
   externalTrafficPolicy?: "Local" | "Cluster";
+  /** Generation of the server spec the form was based on. Status updates do not change it. */
+  generation?: number;
   image?: string;
   /** LoadBalancerIP fixes the address: one IP, or one per IP family separated by a comma. */
   loadBalancerIP?: string;

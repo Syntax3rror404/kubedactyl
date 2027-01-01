@@ -200,3 +200,28 @@ func TestGetFillsInLifetimes(t *testing.T) {
 		t.Fatalf("%+v %v", spec, err)
 	}
 }
+
+func TestSettingsRejectStaleDrafts(t *testing.T) {
+	c := newClient(t)
+	s := &Store{Client: c, Reader: c, Namespace: namespace}
+	ctx := t.Context()
+	for _, name := range []string{"First", "Second"} {
+		before, err := s.CurrentSnapshot(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec := before.Spec
+		spec.BrandName = name
+		after, err := s.Save(ctx, spec, &before.ResourceVersion)
+		if err != nil || after.ResourceVersion == before.ResourceVersion {
+			t.Fatalf("save %q: version %q, err %v", name, after.ResourceVersion, err)
+		}
+		if _, err := s.Save(ctx, before.Spec, &before.ResourceVersion); !errors.Is(err, ErrChanged) {
+			t.Fatalf("outdated settings accepted: %v", err)
+		}
+		got, err := s.CurrentSnapshot(ctx)
+		if err != nil || got.Spec.BrandName != name || got.ResourceVersion != after.ResourceVersion {
+			t.Fatalf("stored settings: %q, version %q, err %v", got.Spec.BrandName, got.ResourceVersion, err)
+		}
+	}
+}

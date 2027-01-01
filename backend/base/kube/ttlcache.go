@@ -2,6 +2,7 @@ package kube
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -18,9 +19,10 @@ type TTLCache[K comparable, V any] struct {
 }
 
 type ttlEntry[V any] struct {
-	mu    sync.Mutex // held while the value loads
+	done  chan struct{}
+	err   error
 	value V
-	at    time.Time
+	at    time.Time // zero while loading
 }
 
 // LoadTimeout bounds one load. The load serves every request waiting for it, so it does not end with the request
@@ -35,19 +37,38 @@ func NewTTLCache[K comparable, V any](ttl time.Duration) *TTLCache[K, V] {
 // Get returns the value of key, calling load when it is missing or older than the TTL. load gets a context with
 // the values of ctx that ends after LoadTimeout, not when ctx ends.
 func (c *TTLCache[K, V]) Get(ctx context.Context, key K, load func(context.Context) (V, error)) (V, error) {
-	e := c.entry(key)
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if !e.at.IsZero() && time.Since(e.at) < c.ttl {
-		return e.value, nil
+	e, start := c.entry(key)
+	if start {
+		return c.load(ctx, key, e, load)
 	}
+	select {
+	case <-e.done:
+		return e.value, e.err
+	case <-ctx.Done():
+		var zero V
+		return zero, ctx.Err()
+	}
+}
+
+// load publishes one result to all current callers. A failed or interrupted load can be retried on the next Get.
+func (c *TTLCache[K, V]) load(
+	ctx context.Context, key K, e *ttlEntry[V], load func(context.Context) (V, error),
+) (V, error) {
+	e.err = errors.New("cache load interrupted")
+	defer func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if e.err == nil {
+			e.at = time.Now()
+		} else if c.entries[key] == e {
+			delete(c.entries, key)
+		}
+		close(e.done)
+	}()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), LoadTimeout)
 	defer cancel()
-	v, err := load(ctx)
-	if err == nil {
-		e.value, e.at = v, time.Now()
-	}
-	return v, err
+	e.value, e.err = load(ctx)
+	return e.value, e.err
 }
 
 // Forget drops the value of key after a change made through the panel, so the next Get loads it again. A load
@@ -58,25 +79,24 @@ func (c *TTLCache[K, V]) Forget(key K) {
 	c.mu.Unlock()
 }
 
-// entry returns the entry of key; once per TTL it drops expired ones (keys nobody asks for any more).
-func (c *TTLCache[K, V]) entry(key K) *ttlEntry[V] {
+// entry reserves a load for the first caller and sweeps expired results once per TTL.
+func (c *TTLCache[K, V]) entry(key K) (*ttlEntry[V], bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if now := time.Now(); now.Sub(c.swept) >= c.ttl {
+	now := time.Now()
+	expired := func(e *ttlEntry[V]) bool { return !e.at.IsZero() && now.Sub(e.at) >= c.ttl }
+	if now.Sub(c.swept) >= c.ttl {
 		c.swept = now
 		for k, e := range c.entries {
-			if e.mu.TryLock() {
-				if now.Sub(e.at) >= c.ttl {
-					delete(c.entries, k)
-				}
-				e.mu.Unlock()
+			if expired(e) {
+				delete(c.entries, k)
 			}
 		}
 	}
-	e, ok := c.entries[key]
-	if !ok {
-		e = &ttlEntry[V]{}
-		c.entries[key] = e
+	if e := c.entries[key]; e != nil && !expired(e) {
+		return e, false
 	}
-	return e
+	e := &ttlEntry[V]{done: make(chan struct{})}
+	c.entries[key] = e
+	return e, true
 }

@@ -4,7 +4,7 @@ import { useAuth } from "@/base/hooks/use-auth"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { powerFeedback } from "@/features/servers/lib/feedback"
-import { activePhases, isRemoving, phaseOf, serverAccess, stoppedPhases } from "@/lib/format"
+import { activePhases, isMigrating, isRemoving, phaseOf, serverAccess, stoppedPhases } from "@/lib/format"
 import { useSendPower } from "@/lib/queries"
 import type { GameServer, PowerSignal } from "@/lib/types"
 
@@ -19,7 +19,8 @@ export function PowerControls({ server, size = "default" }: { server: GameServer
   const blocked = power.isPending || isRemoving(server)
   const running = phase === "Running" || phase === "Starting"
   const suspended = !!server.spec.suspended
-  const canStart = !suspended && stoppedPhases.includes(phase)
+  const mayStart = !suspended && !isMigrating(server)
+  const canStart = mayStart && stoppedPhases.includes(phase)
   const canStop = running
   const canKill = activePhases.includes(phase)
   if (serverAccess(server, user) === "view") return null
@@ -36,6 +37,7 @@ export function PowerControls({ server, size = "default" }: { server: GameServer
         <Button
           size={size === "sm" ? "icon-sm" : "sm"}
           variant={variant}
+          aria-label={label}
           disabled={!enabled || blocked}
           onClick={(e) => {
             e.preventDefault()
@@ -54,7 +56,7 @@ export function PowerControls({ server, size = "default" }: { server: GameServer
   return (
     <div className="flex items-center gap-1.5">
       {btn("start", "Start", <PlayIcon />, canStart, "default")}
-      {btn("restart", "Restart", <RotateCwIcon />, running && !suspended, "outline")}
+      {btn("restart", "Restart", <RotateCwIcon />, running && mayStart, "outline")}
       {btn("stop", "Stop", <SquareIcon />, canStop, "outline")}
       {btn("kill", "Kill", <SkullIcon />, canKill, "destructive")}
     </div>

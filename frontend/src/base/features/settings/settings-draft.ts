@@ -11,6 +11,7 @@ import type { PanelSettings, UpdateSettingsRequest } from "@/base/lib/types"
 export function settingsDraft(s: PanelSettings) {
   const o = s.oidc ?? {}
   return {
+    resourceVersion: s.resourceVersion,
     brandName: s.brandName ?? "",
     brandTagline: s.brandTagline ?? "",
     brandLogo: s.brandLogo ?? "",

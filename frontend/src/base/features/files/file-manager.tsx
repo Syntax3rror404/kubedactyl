@@ -73,15 +73,24 @@ export function FileManager({
   children?: ReactNode
 }) {
   const { path, ready } = files
-  // The selection belongs to a directory; changing the directory clears it implicitly.
-  const [selection, setSelection] = useState<{ dir: string; names: Set<string> }>({ dir: "/", names: new Set() })
+  const refresh = useRefreshFiles(path)
+  const list = useFileList(path, dir, ready)
+  const items = list.data?.items ?? []
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [dialog, setDialog] = useState<Dialog>(null)
   const closeDialog = () => setDialog(null)
 
-  const refresh = useRefreshFiles(path)
-  const list = useFileList(path, dir, ready)
-  const selected = selection.dir === dir ? selection.names : new Set<string>()
-  const setSelected = (names: Set<string>) => setSelection({ dir, names })
+  // A browser history change can switch folders with a confirmation still open.
+  const [location, setLocation] = useState({ path, dir })
+  if (location.path !== path || location.dir !== dir) {
+    setLocation({ path, dir })
+    setSelected(new Set())
+    if (location.path !== path || dialog?.kind !== "edit") closeDialog()
+  } else if (selected.size && list.data) {
+    const visible = new Set(items.map((item) => item.name))
+    const remaining = [...selected].filter((name) => visible.has(name))
+    if (remaining.length !== selected.size) setSelected(new Set(remaining))
+  }
 
   // Listings reload in the hooks. Renames and moves share one hook, so their messages are passed to mutate.
   const uploadFiles = useUploadFiles(path, { onError: failed("upload the files") })
@@ -133,7 +142,6 @@ export function FileManager({
     compress: (e) => compress([e.name]),
     delete: (e) => setDialog({ kind: "delete", names: [e.name] }),
   }
-  const items = list.data?.items ?? []
 
   return (
     <div className="space-y-6">
@@ -257,6 +265,7 @@ export function FileManager({
         title={`Delete ${entriesText(deleting ?? [])}?`}
         description="Folders are deleted with all their contents. This cannot be undone."
         confirmLabel="Delete"
+        disabled={!ready || deleteFiles.isPending}
         destructive
         onConfirm={() => deleting && deleteFiles.mutate({ dir, names: deleting })}
       />

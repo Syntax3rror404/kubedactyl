@@ -62,7 +62,7 @@ func TestTrimJobs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.finish(j, nil)
+		s.finish(ref, j, nil)
 	}
 	if n := len(s.Jobs(ref)); n != keptJobs {
 		t.Errorf("%d jobs kept, want %d", n, keptJobs)
@@ -86,5 +86,82 @@ func TestForget(t *testing.T) {
 	s.Forget(ref)
 	if len(s.Jobs(ref)) != 0 || s.Busy(ref, JobBackup) || s.Activity.Active(ref) {
 		t.Error("the server is still known")
+	}
+}
+
+func TestRestoreExcludesOtherJobs(t *testing.T) {
+	ref := Ref{Name: "srv"}
+	for _, kind := range []string{JobCompress, JobPull, JobBackup, JobDecompress} {
+		s := &Service{}
+		j, err := s.add(ref, kind, "first")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.add(ref, JobRestore, "restore"); !errors.Is(err, ErrBusy) {
+			t.Errorf("restore during %s: %v", kind, err)
+		}
+		s.finish(ref, j, nil)
+		if _, err := s.add(ref, JobRestore, "restore"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.add(ref, kind, "second"); !errors.Is(err, ErrRestoring) {
+			t.Errorf("%s during restore: %v", kind, err)
+		}
+		if _, err := s.add(Ref{Name: "other"}, kind, "other"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestTrimConcurrentJobs(t *testing.T) {
+	s, ref := &Service{}, Ref{Name: "srv"}
+	var running []*Job
+	for range keptJobs + 5 {
+		j, err := s.add(ref, JobPull, "pull")
+		if err != nil {
+			t.Fatal(err)
+		}
+		running = append(running, j)
+	}
+	if len(s.Jobs(ref)) != len(running) {
+		t.Fatal("lost running jobs")
+	}
+	for _, j := range running {
+		s.finish(ref, j, nil)
+	}
+	if len(s.Jobs(ref)) != keptJobs {
+		t.Fatal("unbounded job history")
+	}
+}
+
+// Start returns the original job even if the worker has already failed by the time
+// the response is serialized. Run with -race to cover the worker updating the job.
+func TestStartSnapshot(t *testing.T) {
+	ref := Ref{Namespace: "ns", Name: "srv"}
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+		Namespace: ref.Namespace, Name: gameserver.FilesPodName(ref.Name),
+	}}
+	done := make(chan struct{})
+	s := &Service{
+		Activity: NewActivity(), Reader: testutil.Builder(t).WithObjects(pod).Build(),
+		Trigger: func(string, string) {}, Changed: func(Ref) { close(done) },
+	}
+	started, err := s.Start(ref, JobPull, "pull", func(context.Context, func(Progress)) error {
+		t.Error("job ran on a foreign pod")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("job did not finish")
+	}
+	if started.State != JobRunning || started.FinishedAt != nil || started.Error != "" {
+		t.Fatalf("unexpected start snapshot: %+v", started)
+	}
+	if jobs := s.Jobs(ref); len(jobs) != 1 || jobs[0].State != JobFailed || jobs[0].Error != ErrForeignPod.Error() {
+		t.Fatalf("unexpected job history: %+v", jobs)
 	}
 }

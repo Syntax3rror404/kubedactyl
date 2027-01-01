@@ -66,7 +66,7 @@ export function DialogForm({
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        onSubmit()
+        if (!disabled && !pending) onSubmit()
       }}
     >
       <DialogHeader>
@@ -78,7 +78,7 @@ export function DialogForm({
       </DialogHeader>
       <FieldGroup className="py-4">{children}</FieldGroup>
       <DialogFooter>
-        <Button variant="outline" disabled={locked} onClick={onClose}>
+        <Button type="button" variant="outline" disabled={locked} onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending || disabled}>

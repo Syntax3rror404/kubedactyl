@@ -27,7 +27,7 @@ const (
 // true while the rest of the reconcile must wait.
 //  1. Stop: reconcileGame stops a running server first (busy is false until its pod is gone).
 //  2. Copy: the files and game pods go, a pod copies the files to a new claim and checks the copy.
-//  3. Switch: both volumes are retained and the step is saved, then both claims are deleted.
+//  3. Switch: the step is saved and both volumes are retained, then both claims are deleted.
 //  4. Finish: the data claim binds to the new volume, then the old volume is deleted.
 //
 // A failed copy is removed and the spec names the old class again; a cancel before the switch
@@ -37,10 +37,10 @@ func (r *Reconciler) reconcileMigration(
 ) (res reconcile.Result, busy bool, err error) {
 	m := gs.Status.Migration
 	switch {
-	case gameserver.Migrating(gs) && gs.Status.PodUID == "":
+	case gameserver.NeedsMigration(gs) && gs.Status.PodUID == "":
 		res, err = r.migrate(ctx, gs)
 		return res, true, err
-	case gameserver.Migrating(gs):
+	case gameserver.NeedsMigration(gs):
 		// 1. Stop
 		return reconcile.Result{}, false, nil
 	case m != nil && m.Step != v1alpha1.MigrationFailed:
@@ -121,8 +121,8 @@ func (r *Reconciler) followMigrate(
 	return reconcile.Result{RequeueAfter: migratePoll}, nil
 }
 
-// startSwitch begins step 3: it keeps both volumes and points the data claim at the new one. The
-// step is saved before any claim is deleted, so a panel restart continues with the swap.
+// startSwitch records both volume names. Only the next reconcile, after a successful
+// status write, may change reclaim policies and redirect the data claim.
 func (r *Reconciler) startSwitch(
 	ctx context.Context, gs *v1alpha1.GameServer, m *v1alpha1.StorageMigration,
 ) (reconcile.Result, error) {
@@ -134,20 +134,28 @@ func (r *Reconciler) startSwitch(
 	if err != nil {
 		return reconcile.Result{}, err
 	}
-	for _, pv := range []string{data, target} {
+	m.Step, m.Done = v1alpha1.MigrationSwitching, m.Total
+	m.Volume, m.PreviousVolume = target, data
+	return reconcile.Result{RequeueAfter: time.Second}, nil
+}
+
+// prepareVolumes redirects the claim only after both volumes are retained. The annotation
+// marks this step as complete across retries and panel restarts.
+func (r *Reconciler) prepareVolumes(
+	ctx context.Context, gs *v1alpha1.GameServer, m *v1alpha1.StorageMigration,
+) error {
+	for _, pv := range []string{m.PreviousVolume, m.Volume} {
 		if err := r.reclaim(ctx, pv, corev1.PersistentVolumeReclaimRetain); err != nil {
-			return reconcile.Result{}, err
+			return err
 		}
 	}
 	if err := r.patchServer(ctx, gs, func() {
-		metav1.SetMetaDataAnnotation(&gs.ObjectMeta, gameserver.AnnotationMovedVolume, target)
+		metav1.SetMetaDataAnnotation(&gs.ObjectMeta, gameserver.AnnotationMovedVolume, m.Volume)
 	}); err != nil {
-		return reconcile.Result{}, err
+		return err
 	}
-	m.Step, m.Done = v1alpha1.MigrationSwitching, m.Total
-	m.Volume, m.PreviousVolume = target, data
 	r.Hub.Daemon(gs.Name, "Files copied and checked, moving the server to the new volume...")
-	return reconcile.Result{RequeueAfter: time.Second}, nil
+	return nil
 }
 
 // switchVolume removes the copy pod, the new claim and the old data claim; ensurePVC then creates
@@ -155,6 +163,19 @@ func (r *Reconciler) startSwitch(
 func (r *Reconciler) switchVolume(
 	ctx context.Context, gs *v1alpha1.GameServer, m *v1alpha1.StorageMigration,
 ) (reconcile.Result, error) {
+	if m.Volume == "" || m.PreviousVolume == "" || m.Volume == m.PreviousVolume {
+		return reconcile.Result{}, kube.ErrNotBound
+	}
+	// Reclaim also handles cleanup, where a missing PV is fine. Never remove the
+	// original claim if the checked copy has disappeared.
+	if err := r.Reader.Get(ctx, client.ObjectKey{Name: m.Volume}, &corev1.PersistentVolume{}); err != nil {
+		return reconcile.Result{}, err
+	}
+	if gs.Annotations[gameserver.AnnotationMovedVolume] != m.Volume {
+		if err := r.prepareVolumes(ctx, gs, m); err != nil {
+			return reconcile.Result{}, err
+		}
+	}
 	if _, err := r.removePod(ctx, gs, gameserver.MigrateName(gs.Name)); err != nil {
 		return reconcile.Result{}, err
 	}

@@ -22,7 +22,7 @@ import type {
   NodesResponse,
   PoolList,
   PowerSignal,
-  Schedule,
+  UpdateSchedulesRequest,
   ScheduleList,
   ServerDiagnostics,
   ServerJob,
@@ -78,7 +78,7 @@ export const api = {
       request<string>("GET", `${egg(name)}/export?${q({ format })}`, undefined, undefined, "text"),
   },
   servers: {
-    list: () => request<GameServerList>("GET", "/servers").then((r) => r.items),
+    list: () => request<GameServerList>("GET", "/servers?summary=true").then((r) => r.items),
     get: (server: string) => request<GameServer>("GET", srv(server)),
     create: (body: CreateServerRequest) => request<GameServer>("POST", "/servers", body),
     update: (server: string, body: UpdateServerRequest) => request<GameServer>("PATCH", srv(server), body),
@@ -104,7 +104,8 @@ export const api = {
   },
   schedules: {
     list: (server: string) => request<ScheduleList>("GET", `${srv(server)}/schedules`),
-    update: (server: string, items: Schedule[]) => request<ScheduleList>("PUT", `${srv(server)}/schedules`, { items }),
+    update: (server: string, body: UpdateSchedulesRequest) =>
+      request<ScheduleList>("PUT", `${srv(server)}/schedules`, body),
     run: (server: string, schedule: string) => request<void>("POST", `${at(`${srv(server)}/schedules`, schedule)}/run`),
   },
   files: {

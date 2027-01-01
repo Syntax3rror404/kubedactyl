@@ -63,11 +63,18 @@ mkdir -p "$2" || exit 1
 rm -f "$2"/.*.partial
 pack "$2/$3" "$2" .`
 
-// restoreScript deletes everything except the backup folder and extracts the archive.
-const restoreScript = jobFuncs + `inside "$(real "$1/$2/$3")"
+// Check the tar listing and gzip checksum before deleting files. Drain the stream
+// after tar stops at the end marker so gzip always reads and verifies the trailer.
+const checkBackup = jobFuncs + `inside "$(real "$1/$2/$3")"
 cd "$1" || exit 3
-[ -f "$2/$3" ] || exit 3
-find "$1" -mindepth 1 -maxdepth 1 ! -name "$2" -exec rm -rf {} +
+[ -f "$2/$3" ] && [ ! -L "$2/$3" ] && [ ! -L "$2" ] || exit 3
+gzip -dc "$2/$3" | { tar -tf - | awk 'END { exit (NR == 0) }' && cat >/dev/null; } || {
+  echo "Backup is empty or damaged" >&2
+  exit 1
+}
+`
+
+const restoreScript = checkBackup + `find "$1" -mindepth 1 -maxdepth 1 ! -name "$2" -exec rm -rf {} + || exit 1
 unpack "$2/$3" "$1"`
 
 // CreateBackup packs everything except the backup folder into a new archive.

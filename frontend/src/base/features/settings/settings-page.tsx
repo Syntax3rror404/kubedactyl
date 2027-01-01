@@ -3,8 +3,10 @@ import { ArrowUpCircleIcon, KeyRoundIcon, SaveIcon, SlidersHorizontalIcon, Undo2
 import { toast } from "sonner"
 
 import { appSettingsDraft, settingsCards } from "@/app/settings"
+import { Callout } from "@/base/components/callout"
 import { IconTabsList } from "@/base/components/icon-tabs-list"
 import { QueryState } from "@/base/components/query-state"
+import { UnsavedGuard } from "@/base/components/unsaved-guard"
 import { BrandingCard } from "@/base/features/settings/branding-card"
 import { LegalCard } from "@/base/features/settings/legal-card"
 import { SecurityCard } from "@/base/features/settings/security-card"
@@ -13,9 +15,10 @@ import { SpeedtestServerCard } from "@/base/features/speedtest/speedtest-server-
 import { UpgradeCard } from "@/base/features/settings/upgrade-card"
 import { VersionsCard } from "@/base/features/settings/versions-card"
 import { settingsDraft } from "@/base/features/settings/settings-draft"
-import { useDraft } from "@/base/hooks/use-draft"
+import { useStoredDraft } from "@/base/hooks/use-draft"
 import { useTabParam } from "@/base/hooks/use-tab-param"
 import { PageHeader } from "@/base/layout/page-header"
+import { ApiError } from "@/base/lib/api"
 import { failed, useSettings, useUpdateSettings } from "@/base/lib/queries"
 import type { PanelSettings } from "@/base/lib/types"
 import { fieldErrors } from "@/base/lib/validation"
@@ -42,20 +45,25 @@ export function PanelSettingsPage() {
         </div>
       }
     >
-      {(stored) => <SettingsForm key={JSON.stringify(stored)} stored={stored} />}
+      {(stored) => <SettingsForm stored={stored} reload={() => void settings.refetch()} />}
     </QueryState>
   )
 }
 
-function SettingsForm({ stored }: { stored: PanelSettings }) {
-  const initial = useMemo(() => ({ ...settingsDraft(stored), ...appSettingsDraft(stored) }), [stored])
-  const { draft, patch: onChange, dirty, reset } = useDraft(initial)
+const valuesOf = (s: PanelSettings) => ({ ...settingsDraft(s), ...appSettingsDraft(s) })
+
+function SettingsForm({ stored, reload }: { stored: PanelSettings; reload: () => void }) {
+  const initial = useMemo(() => valuesOf(stored), [stored])
   // Discard mounts the cards again, so their own state (a rejected image, typed rows) goes too.
   const [resets, setResets] = useState(0)
   const save = useUpdateSettings({
     onSuccess: () => toast.success("Settings saved"),
-    onError: failed("save the settings"),
+    onError: (err) => {
+      failed("save the settings")(err)
+      if (err instanceof ApiError && err.status === 409) reload()
+    },
   })
+  const { draft, patch: onChange, dirty, reset, stale, accept } = useStoredDraft(initial, save.isPending)
   const errors = fieldErrors(save.error)
   const discard = () => {
     reset()
@@ -121,23 +129,32 @@ function SettingsForm({ stored }: { stored: PanelSettings }) {
 
   return (
     <div className="space-y-6">
+      <UnsavedGuard when={dirty} />
       <PageHeader
         {...header}
         actions={
           <>
             {dirty && (
-              <Button variant="ghost" onClick={discard}>
+              <Button variant="ghost" disabled={save.isPending} onClick={discard}>
                 <Undo2Icon />
                 Discard
               </Button>
             )}
-            <Button disabled={!dirty || save.isPending} onClick={() => save.mutate(draft)}>
+            <Button
+              disabled={!dirty || stale || save.isPending}
+              onClick={() => save.mutate(draft, { onSuccess: (saved) => accept(valuesOf(saved)) })}
+            >
               {save.isPending ? <Spinner /> : <SaveIcon />}
               Save changes
             </Button>
           </>
         }
       />
+      {stale && (
+        <Callout tone="warning">
+          Settings changed elsewhere. Copy any edits you want to keep, then select Discard to load the latest settings.
+        </Callout>
+      )}
       <Tabs value={tab} onValueChange={(v: string) => setTab(v)} className="gap-6">
         <IconTabsList tabs={tabs} />
         {/* Every tab stays mounted: the form is one, and cards hold what is typed but not in the draft yet. */}

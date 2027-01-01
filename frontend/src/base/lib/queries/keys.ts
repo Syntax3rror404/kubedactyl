@@ -25,7 +25,6 @@ export const baseKeys = {
   allFiles: (path: string) => ["files", path] as const,
   files: (path: string, dir: string) => ["files", path, "list", dir] as const,
   fileContent: (path: string, file: string) => ["files", path, "content", file] as const,
-  filesOpen: (path: string) => ["files-session", path, "open"] as const,
-  filesSession: (path: string) => ["files-session", path, "state"] as const,
+  filesSession: (path: string, visit: number) => ["files-session", path, "state", visit] as const,
   filesPodState: (path: string) => ["files-session", path, "pod"] as const,
 }

@@ -460,6 +460,10 @@ definitions:
           +optional
           +kubebuilder:validation:MaxLength=20000
         type: string
+      resourceVersion:
+        description: ResourceVersion identifies the settings shown to the administrator.
+          Empty before the first save.
+        type: string
       secretsSet:
         description: SecretsSet names the app's secrets that are stored (administrators
           only).
@@ -507,6 +511,7 @@ definitions:
         type: integer
     required:
     - oidcClientSecretSet
+    - resourceVersion
     type: object
   api.SetupRequest:
     properties:
@@ -715,6 +720,10 @@ definitions:
         description: |-
           +optional
           +kubebuilder:validation:MaxLength=20000
+        type: string
+      resourceVersion:
+        description: ResourceVersion from GET /settings. Send it to reject changes
+          based on an outdated form.
         type: string
       secrets:
         additionalProperties:
@@ -2031,6 +2040,9 @@ definitions:
     type: object
   httpapi.ScheduleList:
     properties:
+      generation:
+        description: Generation of the server spec the list came from.
+        type: integer
       items:
         items:
           $ref: '#/definitions/httpapi.ScheduleView'
@@ -2040,6 +2052,7 @@ definitions:
         example: Europe/Berlin
         type: string
     required:
+    - generation
     - items
     - timeZone
     type: object
@@ -2168,6 +2181,9 @@ definitions:
     type: object
   httpapi.UpdateSchedulesRequest:
     properties:
+      generation:
+        description: Send the generation of the list to reject concurrent edits.
+        type: integer
       items:
         items:
           $ref: '#/definitions/v1alpha1.Schedule'
@@ -2196,6 +2212,10 @@ definitions:
         enum:
         - Local
         - Cluster
+      generation:
+        description: Generation of the server spec the form was based on. Status updates
+          do not change it.
+        type: integer
       image:
         type: string
       ipv6:
@@ -4417,6 +4437,11 @@ paths:
       - System
   /servers:
     get:
+      parameters:
+      - description: Compact list for navigation and the dashboard
+        in: query
+        name: summary
+        type: boolean
       produces:
       - application/json
       responses:
@@ -4520,6 +4545,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/v1alpha1.GameServer'
+        "409":
+          description: server changed
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
@@ -5239,6 +5268,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/httpapi.ScheduleList'
+        "409":
+          description: server changed
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:
@@ -5423,6 +5456,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/api.SettingsView'
+        "409":
+          description: settings changed
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "422":
           description: Unprocessable Entity
           schema:

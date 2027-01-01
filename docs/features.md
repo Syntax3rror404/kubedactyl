@@ -12,7 +12,7 @@ Everything the panel does, in detail. The short overview is in the [README](../R
 | Console | Live output over websocket (xterm.js), commands via TTY stdin, "done" detection → *Running*, history survives panel restarts |
 | Power | Start, stop (egg stop command or `^C`/`^^C`/signal, killed after the stop timeout), restart, kill; crash detection with auto restart (not twice within 60 s) |
 | Files | Browse, edit (CodeMirror), upload, download, rename/move (also drag and drop onto folders and path segments; never overwrites), delete, compress (tar.gz), extract (zip/tar), download from a URL (runs in the file container; these three show their progress); the file container only runs while it is used; a light on the Files tab shows it (green running, red stopped, green/yellow starting), the file page says when a start takes over 2 minutes (volume or node likely not available) and counts down until it stops without file operations |
-| Backups | tar.gz of all server files in the `.backups` folder of the volume, optional label, download, restore (deletes everything except `.backups`, then unpacks), delete; also as a schedule task |
+| Backups | tar.gz of all server files in the `.backups` folder of the volume, optional label, download, restore (checks the archive before replacing files), delete; also as a schedule task |
 | Transfer (admin) | Moves a stopped server with its files and backups to another user; name and address stay |
 | Storage migration (admin) | Moves the files and backups to a volume of another storage class: the server stops and is locked for everyone with a progress bar, a pod copies and checks the files, then the server uses the new volume and the old one is deleted. A failed copy leaves the server on its volume; it can be cancelled until the switch; optionally the server starts when it has ended |
 | Branding (admin) | Name, tagline and logo in the sidebar and on the sign-in page, browser title and favicon (*Settings → Branding*; images as PNG, JPEG, GIF, WebP, SVG or ICO up to 128 KiB). Without a favicon the tab shows the built-in container icon; the footer always names the software |
@@ -130,9 +130,9 @@ started twice; runs missed while the panel was down are skipped. Limits: 20 sche
 **Backups** live on the server volume in the folder `.backups` (next to the server files, counted towards
 the disk size, deleted with the server). Creating one runs `tar -czf` in the file container over
 everything except `.backups` into a temporary file that is renamed when complete. Restoring requires a
-stopped server: it deletes everything in the volume except `.backups` and unpacks the archive (files
-owned by 988:988 afterwards). Starting the server is refused while a restore runs; backup and restore
-exclude each other per server. Names: `backup-<date>_<time>[-label].tar.gz` in the panel time zone.
+stopped server. It first checks the gzip stream and tar listing, then deletes everything in the volume
+except `.backups` and unpacks the archive (files owned by 988:988 afterwards). A restore excludes
+all other background file jobs and prevents server starts. Only one backup runs at a time per server. Names: `backup-<date>_<time>[-label].tar.gz` in the panel time zone.
 Both show their progress on the Backups page: a backup counts the files first and then reports each one tar
 packs, a restore reports how much of the archive tar has read (every second); speed and time left are the
 average since the first report. Downloads from a URL, compressing and extracting in the file manager run the

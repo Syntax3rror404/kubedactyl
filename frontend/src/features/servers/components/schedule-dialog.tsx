@@ -22,6 +22,7 @@ export function ScheduleDialog({
   timeZone,
   takenNames,
   saving,
+  conflict,
   errors,
   onSubmit,
   onClose,
@@ -31,6 +32,7 @@ export function ScheduleDialog({
   timeZone: string
   takenNames: string[]
   saving: boolean
+  conflict?: string
   errors: Record<string, string>
   onSubmit: (s: Schedule) => void
   onClose: () => void
@@ -58,7 +60,7 @@ export function ScheduleDialog({
       submit={`Save ${noun}`}
       icon={<SaveIcon />}
       pending={saving}
-      disabled={!valid}
+      disabled={!valid || !!conflict}
       onSubmit={() => onSubmit({ ...s, name, cron: isTask ? undefined : s.cron?.trim() })}
       onClose={onClose}
     >
@@ -138,7 +140,7 @@ export function ScheduleDialog({
           The delays add up to {stopDelay} seconds, at most {MAX_STOP_DELAY} before a stop.
         </FieldError>
       )}
-      <FieldError>{errors.form}</FieldError>
+      <FieldError>{conflict ?? errors.form}</FieldError>
     </FormDialog>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { SaveIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -50,7 +50,9 @@ export function FileEditorDialog({
           </DialogDescription>
         </DialogHeader>
         <QueryState query={isNew ? { ...content, data: "" } : content} skeleton={<Skeleton className="h-[60vh]" />}>
-          {(initial) => <EditorBody path={path} file={file} initial={initial} onClose={close} onDirty={setDirty} />}
+          {(initial) => (
+            <EditorBody path={path} file={file} isNew={isNew} initial={initial} onClose={close} onDirty={setDirty} />
+          )}
         </QueryState>
       </DialogContent>
       <ConfirmDialog
@@ -70,36 +72,48 @@ function EditorBody({
   path,
   file,
   initial,
+  isNew,
   onClose,
   onDirty,
 }: {
   path: string
   file: string
   initial: string
+  isNew?: boolean
   onClose: () => void
   onDirty: (dirty: boolean) => void
 }) {
   const [value, setValue] = useState(initial)
-  const [saved, setSaved] = useState(initial)
-  useEffect(() => onDirty(value !== saved), [value, saved, onDirty])
+  const [saved, setSaved] = useState(isNew ? undefined : initial)
+  useEffect(() => onDirty(value !== (saved ?? "")), [value, saved, onDirty])
+  const writing = useRef(false)
   const save = useWriteFile(path, {
     onSuccess: (_, { content }) => {
       setSaved(content)
       toast.success(`${file} saved`)
     },
     onError: failed("save the file"),
+    onSettled: () => {
+      writing.current = false
+    },
   })
-  const { mutate } = save
+  // Keyboard repeat can start a second request before React renders the disabled button.
+  const submit = () => {
+    if (writing.current || value === saved) return
+    writing.current = true
+    save.mutate({ file, content: value })
+  }
+  const shortcut = useEffectEvent(submit)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault()
-        mutate({ file, content: value })
+        if (!e.repeat) shortcut()
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [mutate, file, value])
+  }, [])
 
   return (
     <>
@@ -108,7 +122,7 @@ function EditorBody({
         <Button variant="outline" onClick={onClose}>
           Close
         </Button>
-        <Button disabled={save.isPending} onClick={() => save.mutate({ file, content: value })}>
+        <Button disabled={save.isPending || value === saved} onClick={submit}>
           {save.isPending ? <Spinner /> : <SaveIcon />}
           Save
         </Button>

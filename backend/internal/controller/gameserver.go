@@ -166,13 +166,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (resu
 }
 
 // saveStatus stores the status fields that differ from before (the status as read) as a merge
-// patch. It never conflicts, so the side effects the reconcile recorded (crash time, started tasks)
-// are not lost, and status fields written by others meanwhile (schedule results, disk usage) stay.
+// patch, preserving concurrent updates to other fields. Entering Switching must conflict
+// with a concurrent cancellation before the controller touches either volume.
 func (r *Reconciler) saveStatus(
 	ctx context.Context, gs *v1alpha1.GameServer, before *v1alpha1.GameServerStatus,
 ) error {
 	base := gs.DeepCopy()
 	base.Status = *before
+	if m := gs.Status.Migration; m != nil && m.Step == v1alpha1.MigrationSwitching &&
+		(before.Migration == nil || before.Migration.Step != v1alpha1.MigrationSwitching) {
+		return r.Status().Patch(ctx, gs, client.MergeFromWithOptions(base, client.MergeFromWithOptimisticLock{}))
+	}
 	return r.Status().Patch(ctx, gs, client.MergeFrom(base))
 }
 

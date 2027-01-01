@@ -15,6 +15,7 @@ const MAX_RETRY_MS = 30_000
 const MAX_FAILED_CONNECTS = 10
 // Close code of a connection whose session ended (logout, lost access): reconnecting cannot help.
 const POLICY_VIOLATION = 1008
+const HISTORY_LIMIT = 2000
 
 const parse = (data: unknown): ConsoleEvent | null => {
   try {
@@ -32,17 +33,17 @@ const parse = (data: unknown): ConsoleEvent | null => {
  * session ended or the connection keeps being refused.
  */
 export function useConsole(server: string) {
-  const [connected, setConnected] = useState(false)
+  const [connectedTo, setConnectedTo] = useState<string | null>(null)
   // The server whose connection ended for good (a state per server, so another server connects again).
   const [endedFor, setEndedFor] = useState<string | null>(null)
   const listeners = useRef(new Set<Listener>())
   // Events since the last (re)connect, replayed to listeners that subscribe later.
-  const history = useRef<ConsoleEvent[]>([])
+  // A circular buffer keeps high-volume logs from shifting 2000 entries on every event.
+  const history = useRef<{ events: ConsoleEvent[]; next: number }>({ events: [], next: 0 })
   const resetListeners = useRef(new Set<() => void>())
   const socket = useRef<WebSocket | null>(null)
 
   useEffect(() => {
-    let closed = false
     let retry: ReturnType<typeof setTimeout> | undefined
     let attempt = 0
     let failed = 0
@@ -52,23 +53,28 @@ export function useConsole(server: string) {
       let opened = false
       socket.current = ws
       ws.onopen = () => {
+        if (socket.current !== ws) return
         opened = true
         attempt = 0
         failed = 0
-        setConnected(true)
-        history.current = []
+        setConnectedTo(server)
+        setEndedFor(null)
+        history.current = { events: [], next: 0 }
         resetListeners.current.forEach((fn) => fn())
       }
       ws.onmessage = (msg) => {
+        if (socket.current !== ws) return
         const ev = parse(msg.data)
         if (!ev) return
-        history.current.push(ev)
-        if (history.current.length > 2000) history.current.splice(0, history.current.length - 2000)
+        const buffer = history.current
+        buffer.events[buffer.next] = ev
+        buffer.next = (buffer.next + 1) % HISTORY_LIMIT
         listeners.current.forEach((fn) => fn(ev))
       }
       ws.onclose = (ev) => {
-        setConnected(false)
-        if (closed) return
+        if (socket.current !== ws) return
+        socket.current = null
+        setConnectedTo(null)
         failed = opened ? 0 : failed + 1
         if (ev.code === POLICY_VIOLATION || failed >= MAX_FAILED_CONNECTS) return setEndedFor(server)
         retry = setTimeout(connect, Math.min(1000 * 2 ** attempt++, MAX_RETRY_MS))
@@ -76,14 +82,18 @@ export function useConsole(server: string) {
     }
     connect()
     return () => {
-      closed = true
       clearTimeout(retry)
-      socket.current?.close()
+      const ws = socket.current
+      socket.current = null
+      ws?.close()
+      history.current = { events: [], next: 0 }
     }
   }, [server])
 
   const subscribe = useCallback((fn: Listener, onReset: () => void) => {
-    history.current.forEach(fn)
+    const { events, next } = history.current
+    const first = events.length === HISTORY_LIMIT ? next : 0
+    for (let i = 0; i < events.length; i++) fn(events[(first + i) % HISTORY_LIMIT]!)
     listeners.current.add(fn)
     resetListeners.current.add(onReset)
     return () => {
@@ -103,5 +113,5 @@ export function useConsole(server: string) {
 
   const sendCommand = useCallback((command: string) => send("send command", command), [send])
 
-  return { connected, ended: endedFor === server, subscribe, sendCommand }
+  return { connected: connectedTo === server, ended: endedFor === server, subscribe, sendCommand }
 }

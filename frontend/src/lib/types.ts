@@ -60,6 +60,7 @@ export type {
   HttpapiScheduleView as ScheduleView,
   HttpapiServerDiagnostics as ServerDiagnostics,
   HttpapiServerStats as ServerStats,
+  HttpapiUpdateSchedulesRequest as UpdateSchedulesRequest,
   HttpapiUpdateServerRequest as UpdateServerRequest,
   V1Alpha1Schedule as Schedule,
   V1Alpha1ShareAccess as ShareAccess,

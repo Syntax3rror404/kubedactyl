@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 	"app/api/v1alpha1"
 	"app/internal/gameserver"
+	"app/internal/serverctl"
 	"app/internal/testutil"
 )
 
@@ -55,5 +57,131 @@ func TestRemoveOldCopy(t *testing.T) {
 				t.Errorf("old %T is still there", tc.removed)
 			}
 		})
+	}
+}
+
+func switchFixture(t *testing.T) (*Reconciler, *serverctl.Ops, *v1alpha1.GameServer) {
+	t.Helper()
+	gs := testServer()
+	gs.Spec.StorageClass, gs.Status.StorageClass = "fast", "slow"
+	gs.Status.Migration = &v1alpha1.StorageMigration{From: "slow", To: "fast", Step: v1alpha1.MigrationCopying}
+	objects := []client.Object{gs}
+	for name, pv := range map[string]string{
+		gameserver.PVCName(gs.Name):     "old",
+		gameserver.MigrateName(gs.Name): "new",
+	} {
+		objects = append(objects, &corev1.PersistentVolumeClaim{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: gs.Namespace},
+			Spec:       corev1.PersistentVolumeClaimSpec{VolumeName: pv},
+			Status:     corev1.PersistentVolumeClaimStatus{Phase: corev1.ClaimBound},
+		}, &corev1.PersistentVolume{
+			ObjectMeta: metav1.ObjectMeta{Name: pv},
+			Spec: corev1.PersistentVolumeSpec{
+				PersistentVolumeReclaimPolicy: corev1.PersistentVolumeReclaimDelete,
+			},
+		})
+	}
+	r, c := testReconciler(t, nil, objects...)
+	if err := c.Get(t.Context(), client.ObjectKeyFromObject(gs), gs); err != nil {
+		t.Fatal(err)
+	}
+	return r, &serverctl.Ops{Client: c, Trigger: func(string, string) {}}, gs
+}
+
+func TestCancelWinsBeforeSwitch(t *testing.T) {
+	ctx := t.Context()
+	r, ops, gs := switchFixture(t)
+	cancel := gs.DeepCopy()
+	if _, err := r.startSwitch(ctx, gs, gs.Status.Migration); err != nil {
+		t.Fatal(err)
+	}
+	before := cancel.Status.DeepCopy()
+	if err := ops.CancelMigration(ctx, cancel); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.saveStatus(ctx, gs, before); !apierrors.IsConflict(err) {
+		t.Fatalf("switch after cancel: %v", err)
+	}
+	current := &v1alpha1.GameServer{}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(gs), current); err != nil {
+		t.Fatal(err)
+	}
+	if current.Spec.StorageClass != "slow" || current.Annotations[gameserver.AnnotationMovedVolume] != "" ||
+		current.Status.Migration.Step != v1alpha1.MigrationCopying {
+		t.Fatalf("cancelled switch changed server: %+v", current)
+	}
+	for _, name := range []string{"old", "new"} {
+		pv := &corev1.PersistentVolume{}
+		if err := r.Get(ctx, client.ObjectKey{Name: name}, pv); err != nil {
+			t.Fatal(err)
+		}
+		if pv.Spec.PersistentVolumeReclaimPolicy != corev1.PersistentVolumeReclaimDelete {
+			t.Errorf("cancelled switch retained %s", name)
+		}
+	}
+}
+
+func TestSwitchWinsBeforeCancel(t *testing.T) {
+	ctx := t.Context()
+	r, ops, gs := switchFixture(t)
+	stale := gs.DeepCopy()
+	if _, err := r.startSwitch(ctx, gs, gs.Status.Migration); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.saveStatus(ctx, gs, &stale.Status); err != nil {
+		t.Fatal(err)
+	}
+	if err := ops.CancelMigration(ctx, stale); !apierrors.IsConflict(err) {
+		t.Fatalf("stale cancel: %v", err)
+	}
+	if _, err := r.switchVolume(ctx, gs, gs.Status.Migration); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ensurePVC(ctx, gs); err != nil {
+		t.Fatal(err)
+	}
+	if err := ops.CancelMigration(ctx, gs); !errors.Is(err, serverctl.ErrSwitching) {
+		t.Fatalf("late cancel: %v", err)
+	}
+	if gs.Status.StorageClass != "fast" || !errors.Is(serverctl.Locked(gs), serverctl.ErrMigrating) {
+		t.Fatal("server unlocked before replacement was bound")
+	}
+	if _, busy, err := r.reconcileMigration(ctx, gs); err != nil || !busy {
+		t.Fatalf("waiting for binding: busy=%v err=%v", busy, err)
+	}
+	data := &corev1.PersistentVolumeClaim{}
+	if err := r.getChild(ctx, gs, gameserver.PVCName(gs.Name), data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Spec.VolumeName != "new" {
+		t.Fatalf("claim points to %q", data.Spec.VolumeName)
+	}
+	data.Status.Phase = corev1.ClaimBound
+	if err := r.Status().Update(ctx, data); err != nil {
+		t.Fatal(err)
+	}
+	if _, busy, err := r.reconcileMigration(ctx, gs); err != nil || busy || serverctl.Locked(gs) != nil {
+		t.Fatalf("binding should finish migration: busy=%v err=%v", busy, err)
+	}
+}
+
+func TestLostMigrationTargetKeepsDataClaim(t *testing.T) {
+	ctx := t.Context()
+	r, _, gs := switchFixture(t)
+	if _, err := r.startSwitch(ctx, gs, gs.Status.Migration); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Delete(ctx, &corev1.PersistentVolume{ObjectMeta: metav1.ObjectMeta{Name: "new"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.switchVolume(ctx, gs, gs.Status.Migration); !apierrors.IsNotFound(err) {
+		t.Fatalf("switch without target: %v", err)
+	}
+	data := &corev1.PersistentVolumeClaim{}
+	if err := r.getChild(ctx, gs, gameserver.PVCName(gs.Name), data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Spec.VolumeName != "old" || gs.Annotations[gameserver.AnnotationMovedVolume] != "" {
+		t.Fatal("data claim redirected without a target")
 	}
 }
